@@ -11,7 +11,9 @@ import {
   X,
 } from 'lucide-react';
 import { DocumentRecord, PC03Record } from '../../types/pccc';
-import { daysUntil, formatDateVN, formatVND } from '../../utils/format';
+import { daysUntil, formatDateVN, formatVND, getDirectHttpUrl } from '../../utils/format';
+import { getStoredSession, pcccApi } from '../../services/api';
+import { useToast } from '../../components/ToastProvider';
 
 interface PC03DocumentsCrossRefPanelProps {
   facilityId: string;
@@ -177,7 +179,9 @@ export function PC03DocumentsCrossRefPanel({
   currentForm,
   onApplyToField,
 }: PC03DocumentsCrossRefPanelProps) {
+  const { showToast } = useToast();
   const [expanded, setExpanded] = useState(true);
+  const [openingDocId, setOpeningDocId] = useState<string | null>(null);
   const [pendingDoc, setPendingDoc] = useState<DocumentRecord | null>(null);
   const [selectedTargetKey, setSelectedTargetKey] =
     useState<keyof PC03Record>('Tham_duyet_nghiem_thu_PCCC');
@@ -206,6 +210,41 @@ export function PC03DocumentsCrossRefPanel({
     if (!draftText.trim()) return;
     onApplyToField(selectedTargetKey, draftText.trim(), mode);
     setPendingDoc(null);
+  };
+
+  const handleOpenFile = async (doc: DocumentRecord) => {
+    const raw = String(doc['File lưu'] || '').trim();
+    if (!raw) return;
+    const directUrl = getDirectHttpUrl(raw);
+    if (directUrl) {
+      window.open(directUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const token = getStoredSession()?.token || '';
+    setOpeningDocId(doc.ID_quanly);
+    try {
+      const res = await pcccApi.resolveDriveFileUrl(token, {
+        ID_coso: doc.ID_coso || facilityId,
+        facilityName,
+        rawPath: raw,
+      });
+      window.open(res.url, '_blank', 'noopener,noreferrer');
+      if (!res.foundExactFile) {
+        showToast(
+          'Chưa khớp chính xác tên file, đã mở thư mục Google Drive',
+          'warning',
+          `Đường dẫn lưu: ${raw}`
+        );
+      }
+    } catch (err) {
+      showToast(
+        'Không tìm được đường dẫn Google Drive',
+        'error',
+        err instanceof Error ? err.message : undefined
+      );
+    } finally {
+      setOpeningDocId(null);
+    }
   };
 
   return (
@@ -304,15 +343,15 @@ export function PC03DocumentsCrossRefPanel({
                         )}
 
                         {doc['File lưu'] && (
-                          <a
-                            href={doc['File lưu']}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[#0f2942] font-medium hover:underline"
+                          <button
+                            type="button"
+                            onClick={() => handleOpenFile(doc)}
+                            disabled={openingDocId === doc.ID_quanly}
+                            className="inline-flex items-center gap-1 text-[#0f2942] font-semibold hover:underline disabled:opacity-60"
                           >
-                            <span>Mở file</span>
+                            <span>{openingDocId === doc.ID_quanly ? 'Đang mở...' : 'Mở file'}</span>
                             <ExternalLink className="w-3 h-3" />
-                          </a>
+                          </button>
                         )}
 
                         <span className="text-slate-400">
