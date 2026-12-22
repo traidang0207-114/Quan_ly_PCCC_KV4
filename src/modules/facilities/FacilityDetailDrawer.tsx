@@ -19,7 +19,8 @@ import {
   formatNumber,
   formatVND,
   maskPhoneNumber,
-} from '../../utils/format';
+, getDirectHttpUrl } from '../../utils/format';
+import { getStoredSession, pcccApi } from '../../services/api';
 
 interface FacilityDetailDrawerProps {
   facility: FacilityRecord | null;
@@ -454,15 +455,34 @@ export function FacilityDetailDrawer({
                         </div>
                       </div>
                       {doc['File lưu'] ? (
-                        <a
-                          href={doc['File lưu']}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const raw = String(doc['File lưu'] || '').trim();
+                            const direct = getDirectHttpUrl(raw);
+                            if (direct) {
+                              window.open(direct, '_blank', 'noopener,noreferrer');
+                              return;
+                            }
+                            try {
+                              const res = await pcccApi.resolveDriveFileUrl(
+                                getStoredSession()?.token || '',
+                                {
+                                  ID_coso: doc.ID_coso || facility.ID_coso,
+                                  facilityName: facility['Tên cơ sở'] || '',
+                                  rawPath: raw,
+                                }
+                              );
+                              window.open(res.url, '_blank', 'noopener,noreferrer');
+                            } catch {
+                              // ignore
+                            }
+                          }}
                           className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f2942] hover:underline whitespace-nowrap shrink-0"
                         >
                           <span>Mở file</span>
                           <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
+                        </button>
                       ) : (
                         <span className="text-xs font-medium text-[#ea580c] whitespace-nowrap shrink-0">
                           Chưa số hóa
