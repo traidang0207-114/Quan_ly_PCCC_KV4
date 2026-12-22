@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Save, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Crosshair, ExternalLink, MapPin, Save, X } from 'lucide-react';
 import {
   BootstrapData,
   CoKhong,
@@ -18,6 +18,55 @@ interface FacilityFormModalProps {
   saving: boolean;
   onClose: () => void;
   onSave: (facility: FacilityRecord, isNew: boolean) => Promise<void>;
+}
+
+function toIntegerString(raw: number | string | undefined | null): string {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  const digitsOnly = s.replace(/[^\d]/g, '');
+  if (!digitsOnly) return '';
+  return String(parseInt(digitsOnly, 10));
+}
+
+function parseCoordsInput(input: string): { lat: string; lng: string } | null {
+  const text = String(input || '').trim();
+  if (!text) return null;
+
+  // Match "@10.758,106.701" or "!3d10.758!4d106.701" from Google Maps URL
+  const urlAtMatch = text.match(/@(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+  if (urlAtMatch) {
+    return {
+      lat: Number(urlAtMatch[1]).toFixed(6),
+      lng: Number(urlAtMatch[2]).toFixed(6),
+    };
+  }
+  const url3d4dMatch = text.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (url3d4dMatch) {
+    return {
+      lat: Number(url3d4dMatch[1]).toFixed(6),
+      lng: Number(url3d4dMatch[2]).toFixed(6),
+    };
+  }
+
+  // Match plain "lat, lng" copied directly from Google Maps right-click
+  const pairMatch = text.match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
+  if (!pairMatch) return null;
+
+  let a = Number(pairMatch[1]);
+  let b = Number(pairMatch[2]);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+
+  // Auto-detect order for Vietnam coordinates (lat ~8..24, lng ~102..110)
+  if (a > 50 && b < 50) {
+    const tmp = a;
+    a = b;
+    b = tmp;
+  }
+
+  return {
+    lat: a.toFixed(6),
+    lng: b.toFixed(6),
+  };
 }
 
 function createEmptyFacility(data: BootstrapData): FacilityRecord {
@@ -73,32 +122,167 @@ export function FacilityFormModal({
   const [form, setForm] = useState<FacilityRecord>(() =>
     initialFacility ? { ...initialFacility } : createEmptyFacility(data)
   );
+  const [coordPaste, setCoordPaste] = useState('');
+  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setForm(initialFacility ? { ...initialFacility } : createEmptyFacility(data));
+      setCoordPaste('');
+      setGpsStatus(null);
+      setValidationError(null);
     }
   }, [open, initialFacility, data]);
 
+  // Danh sách Lĩnh vực hoạt động không trùng
+  const uniqueLinhVucList = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const item of data.linhvuc_data) {
+      const name = String(item['Lĩnh vực hoạt động'] || '').trim();
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        list.push(name);
+      }
+    }
+    return list;
+  }, [data.linhvuc_data]);
+
+  // Danh sách Tính chất hoạt động phụ thuộc theo Lĩnh vực đang chọn (không trùng)
+  const availableTinhChatList = useMemo(() => {
+    const currentLV = String(form['Lĩnh vực hoạt động'] || '').trim();
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const item of data.linhvuc_data) {
+      const lvName = String(item['Lĩnh vực hoạt động'] || '').trim();
+      const tcName = String(item['Tính chất hoạt động'] || '').trim();
+      if ((!currentLV || lvName === currentLV) && tcName && !seen.has(tcName)) {
+        seen.add(tcName);
+        list.push(tcName);
+      }
+    }
+    // Giữ lại giá trị cũ nếu đang sửa bản ghi có tính chất ngoài danh mục
+    const currentTC = String(form['Tính chất hoạt động'] || '').trim();
+    if (currentTC && !seen.has(currentTC)) {
+      list.unshift(currentTC);
+    }
+    return list;
+  }, [data.linhvuc_data, form['Lĩnh vực hoạt động'], form['Tính chất hoạt động']]);
+
   if (!open) return null;
+
+  const isManagedProfileRequired = form['Phân loại quản lý'] === 'Cơ sở đã có hồ sơ quản lý';
+  const isAccountRequired = isNew;
 
   const updateField = <K extends keyof FacilityRecord>(key: K, value: FacilityRecord[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    if (validationError) setValidationError(null);
   };
 
   const handleLinhVucChange = (lvName: string) => {
-    const matched = data.linhvuc_data.find((item) => item['Lĩnh vực hoạt động'] === lvName);
+    const matches = data.linhvuc_data
+      .filter((item) => String(item['Lĩnh vực hoạt động'] || '').trim() === lvName.trim())
+      .map((item) => String(item['Tính chất hoạt động'] || '').trim())
+      .filter(Boolean);
+    const uniqueMatches = Array.from(new Set(matches));
+
     setForm((prev) => ({
       ...prev,
       'Lĩnh vực hoạt động': lvName,
-      'Tính chất hoạt động': matched ? matched['Tính chất hoạt động'] : prev['Tính chất hoạt động'],
+      'Tính chất hoạt động': uniqueMatches.length > 0 ? uniqueMatches[0] : '',
     }));
+  };
+
+  const handleCoordPasteChange = (value: string) => {
+    setCoordPaste(value);
+    const parsed = parseCoordsInput(value);
+    if (parsed) {
+      setForm((prev) => ({
+        ...prev,
+        'Vĩ độ': parsed.lat,
+        'Kinh độ': parsed.lng,
+      }));
+      setGpsStatus(`Đã tách tọa độ: Vĩ độ ${parsed.lat}, Kinh độ ${parsed.lng}`);
+    }
+  };
+
+  const handleOpenGoogleMaps = () => {
+    const lat = String(form['Vĩ độ'] || '').trim();
+    const lng = String(form['Kinh độ'] || '').trim();
+    let url = 'https://www.google.com/maps/search/?api=1&query=';
+    if (lat && lng) {
+      url += encodeURIComponent(`${lat},${lng}`);
+    } else {
+      const addr = [
+        [form['Số nhà'], form['Tên đường']].filter(Boolean).join(' '),
+        form['Tên phường'] ? `Phường ${form['Tên phường']}` : '',
+        'TP. Hồ Chí Minh',
+      ]
+        .filter(Boolean)
+        .join(', ');
+      url += encodeURIComponent(addr || 'Phường Xóm Chiếu, TP. Hồ Chí Minh');
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleUseCurrentGPS = () => {
+    if (!navigator.geolocation) {
+      setGpsStatus('Trình duyệt không hỗ trợ định vị GPS.');
+      return;
+    }
+    setLocatingGps(true);
+    setGpsStatus('Đang lấy tọa độ GPS hiện tại...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        setForm((prev) => ({
+          ...prev,
+          'Vĩ độ': lat,
+          'Kinh độ': lng,
+        }));
+        setGpsStatus(`Đã lấy vị trí hiện tại: Vĩ độ ${lat}, Kinh độ ${lng}`);
+        setLocatingGps(false);
+      },
+      () => {
+        setGpsStatus('Không lấy được GPS. Hãy cấp quyền vị trí hoặc mở Google Maps để copy tọa độ.');
+        setLocatingGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form['Tên cơ sở'].trim()) return;
-    await onSave(form, isNew);
+    if (!form['Tên cơ sở'].trim()) {
+      setValidationError('Vui lòng nhập Tên cơ sở.');
+      return;
+    }
+    if (isAccountRequired && !String(form['Số tài khoản'] || '').trim()) {
+      setValidationError('Số tài khoản (Định danh CSDL) là bắt buộc khi lập cơ sở mới.');
+      return;
+    }
+    if (isManagedProfileRequired) {
+      if (!String(form['Số hồ sơ'] || '').trim()) {
+        setValidationError('Cơ sở đã có hồ sơ quản lý bắt buộc phải nhập Số hồ sơ.');
+        return;
+      }
+      if (!String(form['Ngày lập hồ sơ'] || '').trim()) {
+        setValidationError('Cơ sở đã có hồ sơ quản lý bắt buộc phải nhập Ngày lập hồ sơ.');
+        return;
+      }
+    }
+
+    const sanitized: FacilityRecord = {
+      ...form,
+      'Số tầng hầm': Number(toIntegerString(form['Số tầng hầm']) || '0'),
+      'Số tầng nổi': Number(toIntegerString(form['Số tầng nổi']) || '0'),
+      'Tổng diện tích sàn m2': toIntegerString(form['Tổng diện tích sàn m2']),
+      'Khối tích m3': toIntegerString(form['Khối tích m3']),
+    };
+    await onSave(sanitized, isNew);
   };
 
   return (
@@ -126,6 +310,12 @@ export function FacilityFormModal({
 
         {/* Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
+          {validationError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700">
+              {validationError}
+            </div>
+          )}
+
           {/* Group 1: Thông tin định danh */}
           <fieldset className="space-y-4">
             <legend className="text-sm font-bold text-[#0f2942] pb-2 border-b border-slate-200 w-full">
@@ -190,10 +380,12 @@ export function FacilityFormModal({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Số tài khoản (Định danh CSDL)
+                  Số tài khoản (Định danh CSDL){' '}
+                  {isAccountRequired && <span className="text-red-600">*</span>}
                 </label>
                 <input
                   type="text"
+                  required={isAccountRequired}
                   value={form['Số tài khoản']}
                   onChange={(e) => updateField('Số tài khoản', e.target.value)}
                   placeholder="Ví dụ: PCCC-7904-0021"
@@ -202,9 +394,12 @@ export function FacilityFormModal({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Số hồ sơ</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Số hồ sơ {isManagedProfileRequired && <span className="text-red-600">*</span>}
+                </label>
                 <input
                   type="text"
+                  required={isManagedProfileRequired}
                   value={form['Số hồ sơ']}
                   onChange={(e) => updateField('Số hồ sơ', e.target.value)}
                   placeholder="Ví dụ: 021/HS-KV4"
@@ -214,10 +409,12 @@ export function FacilityFormModal({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Ngày lập hồ sơ
+                  Ngày lập hồ sơ{' '}
+                  {isManagedProfileRequired && <span className="text-red-600">*</span>}
                 </label>
                 <input
                   type="date"
+                  required={isManagedProfileRequired}
                   value={form['Ngày lập hồ sơ']}
                   onChange={(e) => updateField('Ngày lập hồ sơ', e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
@@ -361,9 +558,9 @@ export function FacilityFormModal({
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
                 >
                   <option value="">-- Chọn lĩnh vực --</option>
-                  {data.linhvuc_data.map((lv) => (
-                    <option key={lv.ID_linhvuc} value={lv['Lĩnh vực hoạt động']}>
-                      {lv['Lĩnh vực hoạt động']}
+                  {uniqueLinhVucList.map((lvName) => (
+                    <option key={lvName} value={lvName}>
+                      {lvName}
                     </option>
                   ))}
                 </select>
@@ -371,14 +568,20 @@ export function FacilityFormModal({
 
               <div className="sm:col-span-2 lg:col-span-3">
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Tính chất hoạt động (Tự động điền theo lĩnh vực)
+                  Tính chất hoạt động (Chọn theo Lĩnh vực hoạt động)
                 </label>
-                <input
-                  type="text"
+                <select
                   value={form['Tính chất hoạt động']}
                   onChange={(e) => updateField('Tính chất hoạt động', e.target.value)}
                   className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:bg-white focus:border-[#0f2942]"
-                />
+                >
+                  <option value="">-- Chọn tính chất hoạt động --</option>
+                  {availableTinhChatList.map((tcName) => (
+                    <option key={tcName} value={tcName}>
+                      {tcName}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           </fieldset>
@@ -394,8 +597,13 @@ export function FacilityFormModal({
                 <input
                   type="number"
                   min={0}
+                  step={1}
+                  inputMode="numeric"
                   value={form['Số tầng hầm']}
-                  onChange={(e) => updateField('Số tầng hầm', Number(e.target.value))}
+                  onChange={(e) => {
+                    const clean = toIntegerString(e.target.value);
+                    updateField('Số tầng hầm', clean === '' ? 0 : parseInt(clean, 10));
+                  }}
                   className="w-full px-3 py-2 text-sm tabular-nums border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
                 />
               </div>
@@ -405,8 +613,13 @@ export function FacilityFormModal({
                 <input
                   type="number"
                   min={0}
+                  step={1}
+                  inputMode="numeric"
                   value={form['Số tầng nổi']}
-                  onChange={(e) => updateField('Số tầng nổi', Number(e.target.value))}
+                  onChange={(e) => {
+                    const clean = toIntegerString(e.target.value);
+                    updateField('Số tầng nổi', clean === '' ? 0 : parseInt(clean, 10));
+                  }}
                   className="w-full px-3 py-2 text-sm tabular-nums border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
                 />
               </div>
@@ -418,8 +631,13 @@ export function FacilityFormModal({
                 <input
                   type="number"
                   min={0}
+                  step={1}
+                  inputMode="numeric"
                   value={form['Tổng diện tích sàn m2']}
-                  onChange={(e) => updateField('Tổng diện tích sàn m2', e.target.value)}
+                  onChange={(e) =>
+                    updateField('Tổng diện tích sàn m2', toIntegerString(e.target.value))
+                  }
+                  placeholder="Số nguyên (vd: 450)"
                   className="w-full px-3 py-2 text-sm tabular-nums border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
                 />
               </div>
@@ -431,8 +649,11 @@ export function FacilityFormModal({
                 <input
                   type="number"
                   min={0}
+                  step={1}
+                  inputMode="numeric"
                   value={form['Khối tích m3']}
-                  onChange={(e) => updateField('Khối tích m3', e.target.value)}
+                  onChange={(e) => updateField('Khối tích m3', toIntegerString(e.target.value))}
+                  placeholder="Số nguyên (vd: 1800)"
                   className="w-full px-3 py-2 text-sm tabular-nums border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
                 />
               </div>
@@ -469,7 +690,7 @@ export function FacilityFormModal({
                   type="text"
                   value={form['Kinh độ']}
                   onChange={(e) => updateField('Kinh độ', e.target.value)}
-                  placeholder="106.70112"
+                  placeholder="106.701120"
                   className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
                 />
               </div>
@@ -480,10 +701,45 @@ export function FacilityFormModal({
                   type="text"
                   value={form['Vĩ độ']}
                   onChange={(e) => updateField('Vĩ độ', e.target.value)}
-                  placeholder="10.76428"
+                  placeholder="10.764280"
                   className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
                 />
               </div>
+            </div>
+
+            {/* Công cụ chọn tọa độ trên Google Maps / GPS */}
+            <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f2942] mr-1">
+                  <MapPin className="w-3.5 h-3.5" />
+                  Chọn tọa độ nhanh:
+                </span>
+                <button
+                  type="button"
+                  onClick={handleOpenGoogleMaps}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0f2942] bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Mở Google Maps</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleUseCurrentGPS}
+                  disabled={locatingGps}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0f2942] bg-white border border-slate-300 hover:bg-slate-100 disabled:opacity-60 rounded-lg transition-colors"
+                >
+                  <Crosshair className="w-3.5 h-3.5" />
+                  <span>{locatingGps ? 'Đang định vị...' : 'Lấy GPS hiện tại'}</span>
+                </button>
+              </div>
+              <input
+                type="text"
+                value={coordPaste}
+                onChange={(e) => handleCoordPasteChange(e.target.value)}
+                placeholder="Hoặc dán nhanh tọa độ / link từ Google Maps (vd: 10.758123, 106.701456) để tự điền Kinh độ & Vĩ độ"
+                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
+              />
+              {gpsStatus && <p className="text-[11px] font-medium text-emerald-700">{gpsStatus}</p>}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
