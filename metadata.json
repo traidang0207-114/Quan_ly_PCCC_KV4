@@ -1,0 +1,6 @@
+{
+  "name": "HỆ THỐNG QUẢN LÝ CƠ SỞ, HỒ SƠ & BIỂU MẪU PCCC - KV4",
+  "description": "Hệ thống quản lý cơ sở thuộc diện quản lý về PCCC, hồ sơ quản lý, thống kê báo cáo PC07 và xuất biên bản kiểm tra PC03 - Đội CC&CNCH KV4.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

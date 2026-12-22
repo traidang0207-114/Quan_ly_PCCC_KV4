@@ -1,0 +1,304 @@
+// Cấu trúc dữ liệu chuẩn khớp chính xác 9 sheet Google Sheets của hệ thống PCCC - KV4
+
+export type ModuleKey =
+  | 'dashboard'
+  | 'facilities'
+  | 'documents'
+  | 'templates'
+  | 'catalogs'
+  | 'admin';
+
+export type ActionPermission =
+  | 'view'
+  | 'create'
+  | 'edit'
+  | 'export'
+  | 'change_status';
+
+export type ModulePermissions = Record<ModuleKey, ActionPermission[]>;
+
+export type RoleName =
+  | 'Admin'
+  | 'Cán bộ kiểm tra'
+  | 'Cán bộ hồ sơ / Văn thư'
+  | 'Chỉ xem báo cáo';
+
+export interface UserAccount {
+  id: string;
+  username: string;
+  fullName: string;
+  role: RoleName;
+  unit: DonViQuanLy;
+  officerName?: string;
+  email: string;
+  active: boolean;
+  permissions: ModulePermissions;
+  lastLogin?: string;
+}
+
+export interface AuthSession {
+  token: string;
+  user: UserAccount;
+}
+
+// 1) Sheet: CBKT
+export interface CBKTRecord {
+  ID_CBKT: string;
+  'Tên CBKT': string;
+  'Cấp bậc': string;
+  'Họ tên': string;
+  'Chức vụ': string;
+  'Phường phụ trách mặc định': string;
+}
+
+// 2) Sheet: Khupho
+export interface KhuphoRecord {
+  ID_khupho: string;
+  'Khu phố': string;
+  KP: string;
+}
+
+// 3) Sheet: Tenduong
+export interface TenduongRecord {
+  ID_tenduong: string;
+  'Tên đường': string;
+}
+
+// 4) Sheet: linhvuc_data
+export interface LinhVucRecord {
+  ID_linhvuc: string;
+  'Lĩnh vực hoạt động': string;
+  'Tính chất hoạt động': string;
+}
+
+// 5) Sheet: loai_vanban
+export interface LoaiVanBanRecord {
+  ID_loaiVB: string;
+  'Loại văn bản': string;
+  'Tên văn bản': string;
+  'Ký hiệu': string;
+}
+
+export type PhanLoaiQuanLy =
+  | 'Cơ sở đã có hồ sơ quản lý'
+  | 'Cơ sở ngưng hoạt động, giải thể'
+  | 'Cơ sở thuộc UBND phường quản lý'
+  | 'Cơ sở bị trùng, không tính';
+
+export type DonViQuanLy =
+  | 'Đội CC&CNCH KV4'
+  | 'UBND P. Khánh Hội'
+  | 'UBND P. Vĩnh Hội'
+  | 'UBND P. Xóm Chiếu';
+
+export type TenPhuong = 'Xóm Chiếu' | 'Khánh Hội' | 'Vĩnh Hội';
+
+export type PhanLoaiCapQuanLy =
+  | 'Nhóm 1 - Phụ lục II'
+  | 'Nhóm 2 - Phụ lục II'
+  | 'Ngoài Phụ lục II (UBND cấp xã quản lý)';
+
+export type CoKhong = 'Có' | 'Không';
+
+export type HinhThucLuu = 'Bản chính' | 'Bản sao';
+
+// 6) Sheet: DS_coso
+export interface FacilityRecord {
+  ID_coso: string;
+  'Dấu thời gian': string;
+  'Địa chỉ email': string;
+  'Phân loại quản lý': PhanLoaiQuanLy;
+  'Số hồ sơ': string;
+  'Ngày lập hồ sơ': string;
+  'Số lưu trữ': string;
+  'Ngày kết thúc hồ sơ': string;
+  'Số tài khoản': string;
+  'Đơn vị quản lý': DonViQuanLy;
+  'Cán bộ quản lý': string;
+  'Tên cơ sở': string;
+  'Số nhà': string;
+  'Tên đường': string;
+  'Khu phố': string;
+  'Tên phường': TenPhuong;
+  'Lĩnh vực hoạt động': string;
+  'Tính chất hoạt động': string;
+  'Tháng Năm đưa vào hoạt động': string;
+  'Họ, tên người đứng đầu cơ sở, người đại diện pháp luật': string;
+  'Số điện thoại của người đứng đầu cơ sở, người đại diện pháp luật': string;
+  'Số tầng hầm': number | string;
+  'Số tầng nổi': number | string;
+  'Khối tích m3': number | string;
+  'Tổng diện tích sàn m2': number | string;
+  'Thông tin đặc thù khác': string;
+  'Phân loại cấp quản lý': PhanLoaiCapQuanLy;
+  'Thuộc diện thẩm duyệt, thẩm định về PCCC': CoKhong;
+  'Thuộc diện mua bảo hiểm cháy, nổ bắt buộc': CoKhong;
+  'Tháng năm xây dựng': string;
+  'Cơ sở không đảm bảo an toàn PCCC hoạt động trước Luật PCCC năm 2001': CoKhong;
+  'Cơ sở tồn tại vi phạm không có khả năng khắc phục hoạt động trước Luật PCCC&CNCH trước 01/7/2025': CoKhong;
+  'Kinh độ': string;
+  'Vĩ độ': string;
+}
+
+// 7) Sheet: HS_quanly
+export interface DocumentRecord {
+  ID_quanly: string;
+  ID_coso: string;
+  'Loại văn bản': string;
+  'Tên văn bản': string;
+  'Số văn bản': string;
+  'Ngày ban hành': string;
+  'Đơn vị ban hành': string;
+  'Ngày đến hạn': string;
+  'Số tiền': number | string;
+  'Số tờ': number | string;
+  'Hình thức lưu': HinhThucLuu;
+  'File lưu': string;
+  'Ngày cập nhật': string;
+  User: string;
+}
+
+// 8) Sheet: PC03_MailMerge (Chính xác 82 trường)
+export interface PC03Record {
+  ID_BBKT: string;
+  ID_coso: string;
+  Gio_KT: string;
+  Phut_KT: string;
+  Ngay_KT: string;
+  Thang_KT: string;
+  Nam_KT: string;
+  Ten_co_so: string;
+  Dia_chi_co_so: string;
+  Thanh_phan_doan_KT: string;
+  Dai_dien_co_quan_phoi_hop: string;
+  Can_cu_ke_hoach: string;
+  Thong_bao_kiem_tra: string;
+  Dai_dien_co_so: string;
+  Van_ban_uy_quyen: string;
+  Linh_vuc_phan_loai: string;
+  Nhom_co_so_PL2: string;
+  Thoi_gian_hoat_dong: string;
+  Thong_tin_phap_ly_DN: string;
+  So_nguoi_thuong_xuyen: string;
+  Quy_mo_xay_dung: string;
+  Tham_duyet_nghiem_thu_PCCC: string;
+  Thay_doi_so_voi_thiet_ke: string;
+  Thuc_hien_kien_nghi_cu: string;
+
+  KQ_2_1_a: string;
+  Ton_tai_2_1_a: string;
+  KQ_2_1_b: string;
+  Ton_tai_2_1_b: string;
+  KQ_2_1_c: string;
+  Trang_bi_doi_PCCC: string;
+  Ton_tai_2_1_c: string;
+  KQ_2_1_d: string;
+  Ton_tai_2_1_d: string;
+  KQ_2_1_e: string;
+  Ton_tai_2_1_e: string;
+  KQ_2_1_f: string;
+  Ton_tai_2_1_f: string;
+  KQ_2_1_g: string;
+  Ton_tai_2_1_g: string;
+  KQ_2_1_h: string;
+  Ton_tai_2_1_h: string;
+  KQ_2_1_i: string;
+  Ton_tai_2_1_i: string;
+  KQ_2_1_k: string;
+  Ton_tai_2_1_k: string;
+  KQ_2_1_l: string;
+  Ton_tai_2_1_l: string;
+
+  KQ_2_2_khac_phuc: string;
+  Ton_tai_2_2: string;
+
+  KQ_2_3_a: string;
+  Ton_tai_2_3_a: string;
+  KQ_2_3_b: string;
+  Ton_tai_2_3_b: string;
+  KQ_2_3_c_nuoc: string;
+  KQ_2_3_c_bot: string;
+  KQ_2_3_c_khi: string;
+  Ton_tai_2_3_c: string;
+  KQ_2_3_d: string;
+  Ton_tai_2_3_d: string;
+  KQ_2_3_e: string;
+  Ton_tai_2_3_e: string;
+
+  KQ_2_4_truyen_tin: string;
+  Ton_tai_2_4: string;
+
+  Danh_gia_chung: string;
+  Tong_hop_ton_tai_vi_pham: string;
+  Noi_dung_kien_nghi: string;
+  Huong_dan_tang_cuong: string;
+
+  Gio_ket_thuc: string;
+  Phut_ket_thuc: string;
+  Ngay_ket_thuc: string;
+  Thang_ket_thuc: string;
+  Nam_ket_thuc: string;
+  So_trang: string;
+  So_ban: string;
+  Ho_ten_DD_co_so: string;
+  Ho_ten_DD_don_vi_lien_quan: string;
+  Ho_ten_DD_doan_KT: string;
+  Chuc_vu_DD_doan_KT: string;
+
+  Trang_thai_xuat: string;
+  Link_Docs_PC03: string;
+  Link_PDF_PC03: string;
+  Ngay_xuat: string;
+}
+
+// 9) Sheet: Danh_muc_mau_PC03 (11 cột KQ_2_1_a -> KQ_2_1_l)
+export type PC03PhraseColumn =
+  | 'KQ_2_1_a'
+  | 'KQ_2_1_b'
+  | 'KQ_2_1_c'
+  | 'KQ_2_1_d'
+  | 'KQ_2_1_e'
+  | 'KQ_2_1_f'
+  | 'KQ_2_1_g'
+  | 'KQ_2_1_h'
+  | 'KQ_2_1_i'
+  | 'KQ_2_1_k'
+  | 'KQ_2_1_l';
+
+export type DanhMucMauPC03 = Record<PC03PhraseColumn, string[]>;
+
+export interface BootstrapData {
+  CBKT: CBKTRecord[];
+  Khupho: KhuphoRecord[];
+  Tenduong: TenduongRecord[];
+  linhvuc_data: LinhVucRecord[];
+  loai_vanban: LoaiVanBanRecord[];
+  DS_coso: FacilityRecord[];
+  HS_quanly: DocumentRecord[];
+  PC03_MailMerge: PC03Record[];
+  Danh_muc_mau_PC03: DanhMucMauPC03;
+  users: UserAccount[];
+}
+
+export type QuickFacilityFilter =
+  | 'all'
+  | 'active_managed'
+  | 'ceased'
+  | 'ubnd_ward'
+  | 'duplicate'
+  | 'unidentified'
+  | 'missing_profile'
+  | 'ceased_missing_archive'
+  | 'no_documents'
+  | 'no_pc03'
+  | 'not_digitized';
+
+export interface FacilityNavigationPreset {
+  quickFilter?: QuickFacilityFilter;
+  phuong?: string;
+  donVi?: string;
+  canBo?: string;
+  linhVuc?: string;
+  capQuanLy?: string;
+  search?: string;
+}
