@@ -78,3 +78,40 @@ export function buildFacilityAddress(f: {
   ].filter(Boolean);
   return parts.join(', ');
 }
+
+export const HS_QUANLY_ROOT_FOLDER_ID = '1bEKUCXNafgkRP3xvosS_zGan4IBX2WI1';
+export const HS_QUANLY_ROOT_FOLDER_URL =
+  'https://drive.google.com/drive/folders/1bEKUCXNafgkRP3xvosS_zGan4IBX2WI1';
+
+/**
+ * Tạo tên thư mục cơ sở theo chuẩn: 7821BB6D-DoanhnghiệptưnhânSxBảoToàn
+ * (giữ nguyên dấu tiếng Việt, bỏ khoảng trắng và ký tự không hợp lệ).
+ */
+export function buildFacilityFolderName(idCoso: string, facilityName: string): string {
+  const cleanId = String(idCoso || '').trim();
+  const cleanName = String(facilityName || '')
+    .replace(/[\\/:*?"<>|]+/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+  if (!cleanId) return cleanName || 'Ho_so_chung';
+  return cleanName ? `${cleanId}-${cleanName}` : cleanId;
+}
+
+/**
+ * Nếu giá trị đã là URL tuyệt đối (http/https) thì trả về để mở thẳng.
+ * Nếu là đường dẫn tương đối kiểu AppSheet/Drive cũ thì trả về null để gọi backend tìm link Drive thật.
+ */
+export function getDirectHttpUrl(raw: string | undefined | null): string | null {
+  const val = String(raw || '').trim();
+  if (!val) return null;
+  if (/^https?:\/\//i.test(val)) return val;
+  if (/^www\./i.test(val)) return `https://${val}`;
+  return null;
+}
+
+export function extractFileNameFromPath(raw: string | undefined | null): string {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  const parts = val.split(/[\\/]+/).filter(Boolean);
+  return parts.length > 0 ? parts[parts.length - 1] : val;
+}
