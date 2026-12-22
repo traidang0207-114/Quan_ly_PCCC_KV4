@@ -16,7 +16,7 @@ import {
   TenduongRecord,
   UserAccount,
 } from '../types/pccc';
-import { nowDateTimeVN, todayISO } from '../utils/format';
+import { HS_QUANLY_ROOT_FOLDER_URL, buildFacilityFolderName, getDirectHttpUrl, nowDateTimeVN, todayISO } from '../utils/format';
 
 export type ApiAction =
   | 'login'
@@ -28,7 +28,9 @@ export type ApiAction =
   | 'saveTemplateRecord'
   | 'exportDocument'
   | 'manageCatalog'
-  | 'manageUsers';
+  | 'manageUsers'
+  | 'uploadDocumentFile'
+  | 'resolveDriveFileUrl';
 
 export type CatalogSheetKey =
   | 'CBKT'
@@ -64,6 +66,20 @@ export interface ExportDocumentResult {
   Link_Docs_PC03: string;
   Link_PDF_PC03: string;
   Ngay_xuat: string;
+}
+
+export interface UploadDocumentFileResult {
+  fileId: string;
+  fileName: string;
+  fileUrl: string;
+  folderUrl: string;
+  folderName: string;
+}
+
+export interface ResolveDriveFileResult {
+  url: string;
+  foundExactFile: boolean;
+  message?: string;
 }
 
 const GAS_API_URL = (import.meta.env.VITE_GAS_API_URL || '').trim();
@@ -495,5 +511,52 @@ export const pcccApi = {
     }
     saveMockDB(db);
     return db.users;
+  },
+
+  async uploadDocumentFile(
+    token: string,
+    payload: {
+      ID_coso: string;
+      facilityName: string;
+      fileName: string;
+      mimeType: string;
+      base64Data: string;
+    }
+  ): Promise<UploadDocumentFileResult> {
+    if (!IS_MOCK_MODE) {
+      return callGasApi<UploadDocumentFileResult>('uploadDocumentFile', token, payload);
+    }
+    await delay(450);
+    const folderName = buildFacilityFolderName(payload.ID_coso, payload.facilityName);
+    return {
+      fileId: `mock-file-${Date.now()}`,
+      fileName: payload.fileName,
+      fileUrl: `https://drive.google.com/file/d/mock-${Date.now()}/view`,
+      folderUrl: HS_QUANLY_ROOT_FOLDER_URL,
+      folderName,
+    };
+  },
+
+  async resolveDriveFileUrl(
+    token: string,
+    payload: {
+      ID_coso?: string;
+      facilityName?: string;
+      rawPath: string;
+    }
+  ): Promise<ResolveDriveFileResult> {
+    const direct = getDirectHttpUrl(payload.rawPath);
+    if (direct) {
+      return { url: direct, foundExactFile: true };
+    }
+    if (!IS_MOCK_MODE) {
+      return callGasApi<ResolveDriveFileResult>('resolveDriveFileUrl', token, payload);
+    }
+    await delay(250);
+    return {
+      url: HS_QUANLY_ROOT_FOLDER_URL,
+      foundExactFile: false,
+      message: 'Đang ở chế độ dữ liệu mẫu nên mở thư mục gốc Drive.',
+    };
   },
 };
