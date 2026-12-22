@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import {
   Download,
@@ -8,10 +8,19 @@ import {
   Save,
   Search,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { BootstrapData, DocumentRecord, HinhThucLuu } from '../../types/pccc';
-import { formatDateVN, formatVND, todayISO } from '../../utils/format';
+import {
+  HS_QUANLY_ROOT_FOLDER_URL,
+  buildFacilityFolderName,
+  formatDateVN,
+  formatVND,
+  getDirectHttpUrl,
+  todayISO,
+} from '../../utils/format';
+import { getStoredSession, pcccApi } from '../../services/api';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useToast } from '../../components/ToastProvider';
 
@@ -76,7 +85,10 @@ export function DocumentsModule({
     createEmptyDocument(data, currentUserName)
   );
   const [saving, setSaving] = useState(false);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [openingDocId, setOpeningDocId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DocumentRecord | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Trigger quick-create from Facility Drawer
   useEffect(() => {
@@ -172,6 +184,94 @@ export function DocumentsModule({
       setEditingDoc(null);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleOpenFile = async (doc: { ID_quanly?: string; ID_coso?: string; 'File lưu'?: string }) => {
+    const raw = String(doc['File lưu'] || '').trim();
+    if (!raw) return;
+    const directUrl = getDirectHttpUrl(raw);
+    if (directUrl) {
+      window.open(directUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const token = getStoredSession()?.token || '';
+    const key = doc.ID_quanly || 'modal';
+    const facName = doc.ID_coso ? facilityMap.get(doc.ID_coso)?.['Tên cơ sở'] || '' : '';
+    setOpeningDocId(key);
+    try {
+      const res = await pcccApi.resolveDriveFileUrl(token, {
+        ID_coso: doc.ID_coso || '',
+        facilityName: facName,
+        rawPath: raw,
+      });
+      window.open(res.url, '_blank', 'noopener,noreferrer');
+      if (!res.foundExactFile) {
+        showToast('Chưa khớp chính xác tên file, đã mở thư mục Google Drive', 'warning');
+      }
+    } catch (err) {
+      showToast(
+        'Không mở được file Google Drive',
+        'error',
+        err instanceof Error ? err.message : undefined
+      );
+    } finally {
+      setOpeningDocId(null);
+    }
+  };
+
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!form.ID_coso) {
+      showToast('Vui lòng chọn cơ sở trước khi tải file lên Google Drive', 'warning');
+      return;
+    }
+
+    const maxSizeBytes = 20 * 1024 * 1024;
+    if (file.size > maxSizeBytes) {
+      showToast('File vượt quá 20MB', 'error', 'Vui lòng nén file hoặc dán trực tiếp link Google Drive.');
+      return;
+    }
+
+    const facName = facilityMap.get(form.ID_coso)?.['Tên cơ sở'] || '';
+    setUploadingFile(true);
+    try {
+      const base64Data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || '');
+          const idx = result.indexOf(',');
+          resolve(idx >= 0 ? result.slice(idx + 1) : result);
+        };
+        reader.onerror = () => reject(new Error('Không đọc được nội dung file trên máy.'));
+        reader.readAsDataURL(file);
+      });
+
+      const uploaded = await pcccApi.uploadDocumentFile(getStoredSession()?.token || '', {
+        ID_coso: form.ID_coso,
+        facilityName: facName,
+        fileName: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        base64Data,
+      });
+
+      setForm((prev) => ({ ...prev, 'File lưu': uploaded.fileUrl }));
+      showToast(
+        'Đã tải file lên Google Drive',
+        'success',
+        `Thư mục: ${uploaded.folderName}`
+      );
+    } catch (err) {
+      showToast(
+        'Tải file lên Drive thất bại',
+        'error',
+        err instanceof Error ? err.message : undefined
+      );
+    } finally {
+      setUploadingFile(false);
     }
   };
 
@@ -377,15 +477,17 @@ export function DocumentsModule({
                           {doc['Hình thức lưu']} · {doc['Số tờ'] || 1} tờ
                         </p>
                         {doc['File lưu'] ? (
-                          <a
-                            href={doc['File lưu']}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[#0f2942] font-semibold hover:underline mt-0.5"
+                          <button
+                            type="button"
+                            onClick={() => handleOpenFile(doc)}
+                            disabled={openingDocId === doc.ID_quanly}
+                            className="inline-flex items-center gap-1 text-[#0f2942] font-semibold hover:underline mt-0.5 disabled:opacity-60"
                           >
-                            <span>Xem file Drive</span>
+                            <span>
+                              {openingDocId === doc.ID_quanly ? 'Đang mở...' : 'Xem file Drive'}
+                            </span>
                             <ExternalLink className="w-3 h-3" />
-                          </a>
+                          </button>
                         ) : (
                           <span className="text-[#ea580c] font-medium mt-0.5 inline-block">
                             Chưa có link file
@@ -653,28 +755,64 @@ export function DocumentsModule({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  File lưu (Đường dẫn Google Drive)
+                  File lưu (Chọn file từ máy tải lên Google Drive hoặc dán đường dẫn)
                 </label>
-                <div className="flex items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  onChange={handleFileSelected}
+                  className="hidden"
+                />
+                <div className="flex flex-wrap items-center gap-2">
                   <input
-                    type="url"
+                    type="text"
                     value={form['File lưu']}
                     onChange={(e) => setForm((p) => ({ ...p, 'File lưu': e.target.value }))}
-                    placeholder="https://drive.google.com/file/d/..."
-                    className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
+                    placeholder="https://drive.google.com/file/d/... hoặc bấm Chọn file tải lên"
+                    className="flex-1 min-w-[220px] px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
                   />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingFile || saving}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#0f2942] hover:bg-[#1e3a5f] disabled:bg-slate-400 rounded-lg whitespace-nowrap shrink-0"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{uploadingFile ? 'Đang tải lên...' : 'Chọn file tải lên Drive'}</span>
+                  </button>
                   {form['File lưu'] && (
-                    <a
-                      href={form['File lưu']}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0f2942] border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0"
+                    <button
+                      type="button"
+                      onClick={() => handleOpenFile(form)}
+                      disabled={openingDocId === 'modal'}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0f2942] border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0 disabled:opacity-60"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Mở xem</span>
-                    </a>
+                      <span>{openingDocId === 'modal' ? 'Đang mở...' : 'Mở xem'}</span>
+                    </button>
                   )}
                 </div>
+                <p className="text-[11px] text-slate-500 mt-1.5">
+                  Tự lưu vào thư mục cơ sở:{' '}
+                  <span className="font-mono text-slate-700">
+                    {form.ID_coso
+                      ? buildFacilityFolderName(
+                          form.ID_coso,
+                          facilityMap.get(form.ID_coso)?.['Tên cơ sở'] || ''
+                        )
+                      : '{ID_coso}-{TenCoSo}'}
+                  </span>{' '}
+                  trong{' '}
+                  <a
+                    href={HS_QUANLY_ROOT_FOLDER_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[#0f2942] underline"
+                  >
+                    thư mục Drive HS_quanly
+                  </a>
+                  .
+                </p>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
