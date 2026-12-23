@@ -267,6 +267,102 @@ export type PC03PhraseColumn =
 
 export type DanhMucMauPC03 = Record<PC03PhraseColumn, string[]>;
 
+
+// 10) Sheet: NĐ106 (Bảng lỗi vi phạm & thẩm quyền xử phạt lực lượng CAND)
+export interface ND106ViolationRecord {
+  'Điều, khoản, điểm': string;
+  'Mức phạt tối thiểu (VNĐ)': number | string;
+  'Mức phạt tối đa (VNĐ)': number | string;
+  'Hình thức phạt bổ sung nếu có': string;
+  ID_loi: string;
+  'Nhóm mục PC03': string;
+  'Tóm tắt nội dung lỗi': string;
+  'Có cảnh cáo': string;
+  'Phạt min - Tổ chức (VNĐ)': number | string;
+  'Phạt max - Tổ chức (VNĐ)': number | string;
+  KPHQ: string;
+  'Thẩm quyền xử phạt (Công an nhân dân)': string;
+  'Hiệu lực / Ghi chú': string;
+}
+
+
+// 11) Sheet: Tieu_chuan_PCCC
+export interface TieuChuanPCCCRecord {
+  ID_TC: string;
+  Nhom_he_thong: string;
+  Loai_cong_trinh: string;
+  Dieu_kien_ap_dung: string;
+  So_tia_phun: number | string;
+  Luu_luong_1_tia_Ls: number | string;
+  Thoi_gian_CC_gio: number | string;
+  Be_nuoc_min_m3: number | string;
+  Ap_suat_tinh_max_MPa: string;
+  Tia_nuoc_dac_min_m: number | string;
+  Yeu_cau_bat_buoc: string;
+  Can_cu_phap_ly: string;
+  Ghi_chu_hien_hanh: string;
+}
+
+// 12) Sheet: Hang_muc_cong_trinh (Tầng 2)
+export interface HangMucCongTrinhRecord {
+  ID_hang_muc: string;
+  ID_coso: string;
+  'Tên hạng mục': string;
+  'Nhóm công năng': string;
+  'Loại hạng mục': string;
+  'Bậc chịu lửa': string;
+  'Hạng nguy hiểm cháy': string;
+  'Cấp kết cấu': string;
+  'Số tầng nổi': number | string;
+  'Số tầng hầm': number | string;
+  'Chiều cao PCCC (m)': number | string;
+  'Diện tích sàn/tầng (m2)': number | string;
+  'Tổng diện tích sàn (m2)': number | string;
+  'Khối tích (m3)': number | string;
+  'Hệ thống nước CC': string;
+  'Ghi chú thực tế': string;
+  [key: string]: string | number | undefined;
+}
+
+export type SystemGroupKey =
+  | 'vach_tuong'
+  | 'bao_chay'
+  | 'sprinkler'
+  | 'thoat_nan'
+  | 'pt_ban_dau';
+
+export type SystemEvaluationStatus =
+  | 'BatBuoc'
+  | 'TuTrangBi'
+  | 'MienTru'
+  | 'ApDungQCVNCu';
+
+export type SystemConclusion =
+  | 'Dat'
+  | 'KhongDat'
+  | 'KhongTheKT'
+  | 'DatTheoHoSo'
+  | 'ChuaDanhGia';
+
+// 13) Sheet: Ket_qua_KT_HT (Lịch sử kiểm tra thực tế hệ thống PCCC)
+export interface KetQuaKTHTRecord {
+  ID_danh_gia: string;
+  Thoi_gian_KT: string;
+  ID_coso: string;
+  Ten_co_so: string;
+  ID_hang_muc: string;
+  Ten_hang_muc: string;
+  ID_BBKT: string;
+  Can_bo_KT: string;
+  Ma_nhom_HT: SystemGroupKey;
+  Ten_nhom_HT: string;
+  Trang_thai_bat_buoc: SystemEvaluationStatus;
+  Ket_luan: SystemConclusion;
+  Ly_do_khong_the_KT: string;
+  Chi_tiet_JSON: string;
+  Ghi_chu_loi_ND106: string;
+}
+
 export interface BootstrapData {
   CBKT: CBKTRecord[];
   Khupho: KhuphoRecord[];
@@ -277,6 +373,10 @@ export interface BootstrapData {
   HS_quanly: DocumentRecord[];
   PC03_MailMerge: PC03Record[];
   Danh_muc_mau_PC03: DanhMucMauPC03;
+  ND106?: ND106ViolationRecord[];
+  Tieu_chuan_PCCC?: TieuChuanPCCCRecord[];
+  Hang_muc_cong_trinh?: HangMucCongTrinhRecord[];
+  Ket_qua_KT_HT?: KetQuaKTHTRecord[];
   users: UserAccount[];
 }
 
