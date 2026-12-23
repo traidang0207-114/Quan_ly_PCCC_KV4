@@ -6,6 +6,8 @@ import {
   DanhMucMauPC03,
   DocumentRecord,
   FacilityRecord,
+  HangMucCongTrinhRecord,
+  KetQuaKTHTRecord,
   KhuphoRecord,
   LinhVucRecord,
   LoaiVanBanRecord,
@@ -20,6 +22,8 @@ import { HS_QUANLY_ROOT_FOLDER_URL, buildFacilityFolderName, getDirectHttpUrl, n
 
 export type ApiAction =
   | 'login'
+  | 'sendEmailOtp'
+  | 'verifyEmailOtp'
   | 'getBootstrapData'
   | 'saveFacility'
   | 'updateFacilityStatus'
@@ -30,7 +34,10 @@ export type ApiAction =
   | 'manageCatalog'
   | 'manageUsers'
   | 'uploadDocumentFile'
-  | 'resolveDriveFileUrl';
+  | 'resolveDriveFileUrl'
+  | 'saveHangMuc'
+  | 'deleteHangMuc'
+  | 'saveEvaluationHistory';
 
 export type CatalogSheetKey =
   | 'CBKT'
@@ -178,7 +185,70 @@ async function callGasApi<TResponse>(
   return (json.data !== undefined ? json.data : (json as unknown as TResponse));
 }
 
+export interface SendEmailOtpResult {
+  sent: boolean;
+  email: string;
+  expiresInSeconds: number;
+  message: string;
+}
+
+export interface VerifyEmailOtpResult {
+  token?: string;
+  user?: UserAccount;
+  pendingApproval?: boolean;
+  email?: string;
+  username?: string;
+  message?: string;
+}
+
 export const pcccApi = {
+  async sendEmailOtp(payload: {
+    email: string;
+    purpose: 'login' | 'register';
+    fullName?: string;
+    unit?: string;
+  }): Promise<SendEmailOtpResult> {
+    if (!IS_MOCK_MODE) {
+      return callGasApi<SendEmailOtpResult>('sendEmailOtp', '', payload);
+    }
+    await delay(300);
+    return {
+      sent: true,
+      email: payload.email.trim().toLowerCase(),
+      expiresInSeconds: 600,
+      message: '[Chế độ mẫu] Mã OTP kiểm thử là 123456.',
+    };
+  },
+
+  async verifyEmailOtp(payload: {
+    email: string;
+    code: string;
+    purpose: 'login' | 'register';
+    fullName?: string;
+    unit?: string;
+    password?: string;
+  }): Promise<VerifyEmailOtpResult> {
+    if (!IS_MOCK_MODE) {
+      return callGasApi<VerifyEmailOtpResult>('verifyEmailOtp', '', payload);
+    }
+    await delay(300);
+    if (payload.code.trim() !== '123456') {
+      throw new Error('[Chế độ mẫu] Vui lòng nhập mã 123456 để thử nghiệm.');
+    }
+    const db = loadMockDB();
+    const email = payload.email.trim().toLowerCase();
+    if (payload.purpose === 'register') {
+      return {
+        pendingApproval: true,
+        email,
+        username: email.split('@')[0],
+        message: '[Chế độ mẫu] Đã xác minh email. Tài khoản đang chờ Admin phê duyệt.',
+      };
+    }
+    const user = db.users.find((u) => (u.email || '').toLowerCase() === email && u.active) || db.users[0];
+    return { token: 'mock_otp_token_' + Date.now(), user };
+  },
+
   async login(payload: {
     username?: string;
     password?: string;
@@ -558,5 +628,58 @@ export const pcccApi = {
       foundExactFile: false,
       message: 'Đang ở chế độ dữ liệu mẫu nên mở thư mục gốc Drive.',
     };
+  },
+
+  async saveHangMuc(
+    token: string,
+    record: HangMucCongTrinhRecord
+  ): Promise<HangMucCongTrinhRecord> {
+    if (!IS_MOCK_MODE) {
+      return callGasApi<HangMucCongTrinhRecord>('saveHangMuc', token, { record });
+    }
+    await delay(200);
+    const db = loadMockDB();
+    const list = db.Hang_muc_cong_trinh ? [...db.Hang_muc_cong_trinh] : [];
+    const saved: HangMucCongTrinhRecord = {
+      ...record,
+      ID_hang_muc: record.ID_hang_muc?.trim() || `HM-${Date.now().toString(36).toUpperCase()}`,
+    };
+    const idx = list.findIndex((i) => i.ID_hang_muc === saved.ID_hang_muc);
+    if (idx >= 0) list[idx] = saved;
+    else list.unshift(saved);
+    db.Hang_muc_cong_trinh = list;
+    saveMockDB(db);
+    return saved;
+  },
+
+  async deleteHangMuc(token: string, idHangMuc: string): Promise<{ deletedId: string }> {
+    if (!IS_MOCK_MODE) {
+      return callGasApi<{ deletedId: string }>('deleteHangMuc', token, { ID_hang_muc: idHangMuc });
+    }
+    await delay(180);
+    const db = loadMockDB();
+    db.Hang_muc_cong_trinh = (db.Hang_muc_cong_trinh || []).filter((i) => i.ID_hang_muc !== idHangMuc);
+    saveMockDB(db);
+    return { deletedId: idHangMuc };
+  },
+
+  async saveEvaluationHistory(
+    token: string,
+    records: KetQuaKTHTRecord[]
+  ): Promise<KetQuaKTHTRecord[]> {
+    if (!IS_MOCK_MODE) {
+      return callGasApi<KetQuaKTHTRecord[]>('saveEvaluationHistory', token, { records });
+    }
+    await delay(220);
+    const db = loadMockDB();
+    const existing = db.Ket_qua_KT_HT ? [...db.Ket_qua_KT_HT] : [];
+    const saved = records.map((r, i) => ({
+      ...r,
+      ID_danh_gia: r.ID_danh_gia || `DG-${Date.now().toString(36).toUpperCase()}-${i + 1}`,
+      Thoi_gian_KT: r.Thoi_gian_KT || nowDateTimeVN(),
+    }));
+    db.Ket_qua_KT_HT = [...saved, ...existing];
+    saveMockDB(db);
+    return saved;
   },
 };
