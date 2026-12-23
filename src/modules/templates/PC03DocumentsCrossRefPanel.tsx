@@ -33,13 +33,17 @@ const TARGET_FIELD_OPTIONS: { key: keyof PC03Record; label: string }[] = [
   { key: 'Tham_duyet_nghiem_thu_PCCC', label: 'Thẩm duyệt / Nghiệm thu PCCC (Mục I)' },
   { key: 'Thuc_hien_kien_nghi_cu', label: 'Thực hiện kiến nghị cũ (Mục I)' },
   { key: 'Thong_tin_phap_ly_DN', label: 'Thông tin pháp lý doanh nghiệp (Mục I)' },
-  { key: 'KQ_2_1_a', label: 'Mục 2.1.a — Nội quy, biển cấm, biển báo' },
-  { key: 'KQ_2_1_b', label: 'Mục 2.1.b — Phân công nhiệm vụ PCCC' },
-  { key: 'KQ_2_1_c', label: 'Mục 2.1.c — Thành lập Đội PCCC cơ sở' },
-  { key: 'KQ_2_1_f', label: 'Mục 2.1.f — Huấn luyện nghiệp vụ PCCC' },
-  { key: 'KQ_2_1_g', label: 'Mục 2.1.g — Phương án chữa cháy & CNCH' },
-  { key: 'KQ_2_1_i', label: 'Mục 2.1.i — Hồ sơ quản lý theo dõi PCCC' },
+  { key: 'KQ_2_1_a', label: 'Mục 2.1.a — Tuyên truyền, phổ biến kiến thức PCCC&CNCH' },
+  { key: 'KQ_2_1_b', label: 'Mục 2.1.b — Huấn luyện, bồi dưỡng nghiệp vụ PCCC&CNCH' },
+  { key: 'KQ_2_1_c', label: 'Mục 2.1.c — Thành lập Đội PCCC&CNCH / phân công nhiệm vụ' },
+  { key: 'KQ_2_1_d', label: 'Mục 2.1.d — Ban hành nội quy PCCC, CNCH' },
+  { key: 'KQ_2_1_e', label: 'Mục 2.1.e — Tự kiểm tra, giám sát (PC02, PC04)' },
+  { key: 'KQ_2_1_f', label: 'Mục 2.1.f — Phương án CC, CNCH (PC06) & thực tập' },
+  { key: 'KQ_2_1_g', label: 'Mục 2.1.g — Trang bị, bảo dưỡng phương tiện PCCC&CNCH' },
+  { key: 'KQ_2_1_h', label: 'Mục 2.1.h — Hồ sơ quản lý, theo dõi PCCC&CNCH' },
+  { key: 'KQ_2_1_i', label: 'Mục 2.1.i — Khai báo dữ liệu & truyền tin báo cháy' },
   { key: 'KQ_2_1_k', label: 'Mục 2.1.k — Bảo hiểm cháy, nổ bắt buộc' },
+  { key: 'KQ_2_1_l', label: 'Mục 2.1.l — Cải tạo, tự thẩm định (PC13), nghiệm thu PCCC' },
   { key: 'KQ_2_2_khac_phuc', label: 'Mục 2.2 — Khắc phục tồn tại, xử phạt' },
 ];
 
@@ -120,8 +124,8 @@ function buildSuggestedMapping(doc: DocumentRecord): SuggestedMapping {
   // 4. Phương án chữa cháy & CNCH
   if (typeLower.includes('phương án')) {
     return {
-      targetKey: 'KQ_2_1_g',
-      targetLabel: 'Mục 2.1.g — Phương án chữa cháy & CNCH',
+      targetKey: 'KQ_2_1_f',
+      targetLabel: 'Mục 2.1.f — Phương án CC, CNCH (PC06) & thực tập',
       generatedText: `Đã xây dựng Phương án chữa cháy & CNCH số ${soVB} ngày ${ngayBH} (${donViBH}).`,
     };
   }
@@ -138,9 +142,27 @@ function buildSuggestedMapping(doc: DocumentRecord): SuggestedMapping {
   // 6. Huấn luyện nghiệp vụ PCCC
   if (typeLower.includes('huấn luyện')) {
     return {
-      targetKey: 'KQ_2_1_f',
-      targetLabel: 'Mục 2.1.f — Huấn luyện nghiệp vụ PCCC',
+      targetKey: 'KQ_2_1_b',
+      targetLabel: 'Mục 2.1.b — Huấn luyện, bồi dưỡng nghiệp vụ PCCC&CNCH',
       generatedText: `Đã tổ chức huấn luyện nghiệp vụ PCCC&CNCH theo văn bản/chứng nhận số ${soVB} ngày ${ngayBH} của ${donViBH}.`,
+    };
+  }
+
+  // 6b. Nội quy PCCC, CNCH
+  if (typeLower.includes('nội quy')) {
+    return {
+      targetKey: 'KQ_2_1_d',
+      targetLabel: 'Mục 2.1.d — Ban hành nội quy PCCC, CNCH',
+      generatedText: `Đã ban hành nội quy PCCC, CNCH số ${soVB} ngày ${ngayBH} của ${donViBH}.`,
+    };
+  }
+
+  // 6c. Tự kiểm tra / PC02 / PC04
+  if (typeLower.includes('tự kiểm tra') || typeLower.includes('pc02') || typeLower.includes('pc04')) {
+    return {
+      targetKey: 'KQ_2_1_e',
+      targetLabel: 'Mục 2.1.e — Tự kiểm tra, giám sát (PC02, PC04)',
+      generatedText: `Đã thực hiện tự kiểm tra/báo cáo PCCC theo ${doc['Tên văn bản']} số ${soVB} ngày ${ngayBH} của ${donViBH}.`,
     };
   }
 
@@ -166,8 +188,8 @@ function buildSuggestedMapping(doc: DocumentRecord): SuggestedMapping {
   }
 
   return {
-    targetKey: 'KQ_2_1_i',
-    targetLabel: 'Mục 2.1.i — Hồ sơ quản lý theo dõi PCCC',
+    targetKey: 'KQ_2_1_h',
+    targetLabel: 'Mục 2.1.h — Hồ sơ quản lý, theo dõi PCCC&CNCH',
     generatedText: `Đã lưu giữ ${doc['Tên văn bản']} số ${soVB} ngày ${ngayBH} của ${donViBH}.`,
   };
 }
