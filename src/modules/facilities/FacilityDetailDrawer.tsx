@@ -19,7 +19,8 @@ import {
   formatNumber,
   formatVND,
   maskPhoneNumber,
-, getDirectHttpUrl } from '../../utils/format';
+  getDirectHttpUrl,
+} from '../../utils/format';
 import { getStoredSession, pcccApi } from '../../services/api';
 
 interface FacilityDetailDrawerProps {
