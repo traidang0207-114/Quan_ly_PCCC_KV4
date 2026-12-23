@@ -1141,14 +1141,14 @@ export function PC03Editor({
             {/* 2.3 */}
             <div className="space-y-5 pb-5 border-b border-slate-200">
               <h3 className="text-sm font-bold text-[#0f2942]">
-                2.3. Kiểm tra hệ thống kỹ thuật và phương tiện PCCC&amp;CNCH
+                2.3. Kiểm tra việc trang bị, duy trì hoạt động của phương tiện, hệ thống PCCC, CNCH, hệ thống điện phục vụ PCCC, nguồn nước chữa cháy
               </h3>
 
               {/* 2.3.a */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-slate-800">
-                    2.3.a) Hệ thống báo cháy tự động (KQ_2_3_a)
+                    2.3.a) Phương tiện PCCC ban đầu, phương tiện, dụng cụ CNCH, dụng cụ phá dỡ thô sơ (KQ_2_3_a)
                   </label>
                   <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
                     <input
@@ -1172,21 +1172,27 @@ export function PC03Editor({
                   rows={2}
                   value={form.KQ_2_3_a}
                   onChange={(e) => setField('KQ_2_3_a', e.target.value)}
+                  placeholder="Nhập kết quả kiểm tra bình chữa cháy xách tay, dụng cụ CNCH, phá dỡ thô sơ..."
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
                 {expandedDefects.Ton_tai_2_3_a && (
-                  <textarea
-                    rows={2}
-                    value={form.Ton_tai_2_3_a}
-                    onChange={(e) => setField('Ton_tai_2_3_a', e.target.value)}
-                    placeholder="Nhập tồn tại hệ thống báo cháy (Ton_tai_2_3_a)..."
-                    className="w-full px-3 py-2 text-sm bg-red-50/40 border border-red-300 rounded-lg"
-                  />
+                  <div className="bg-red-50/70 border border-red-200 rounded-lg p-3">
+                    <label className="block text-xs font-semibold text-[#dc2626] mb-1">
+                      Tồn tại 2.3.a (Ton_tai_2_3_a)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={form.Ton_tai_2_3_a}
+                      onChange={(e) => setField('Ton_tai_2_3_a', e.target.value)}
+                      placeholder="Nhập tồn tại phương tiện PCCC ban đầu, CNCH, phá dỡ thô sơ (Ton_tai_2_3_a)..."
+                      className="w-full px-3 py-2 text-sm bg-white border border-red-300 rounded-lg"
+                    />
                     <ND106ViolationPicker
                       violations={data.ND106 || []}
                       sectionGroup="KQ_2_1_g"
                       onInsertViolation={(txt) => handleInsertND106Violation('Ton_tai_2_3_a', txt)}
                     />
+                  </div>
                 )}
               </div>
 
@@ -1194,7 +1200,7 @@ export function PC03Editor({
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-slate-800">
-                    2.3.b) Hệ thống chữa cháy vách tường, Sprinkler, trạm bơm (KQ_2_3_b)
+                    2.3.b) Hệ thống báo cháy tự động (KQ_2_3_b)
                   </label>
                   <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
                     <input
@@ -1218,29 +1224,35 @@ export function PC03Editor({
                   rows={2}
                   value={form.KQ_2_3_b}
                   onChange={(e) => setField('KQ_2_3_b', e.target.value)}
+                  placeholder="Nhập kết quả kiểm tra tủ trung tâm báo cháy, đầu báo, nút ấn, chuông đèn, liên động..."
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
                 {expandedDefects.Ton_tai_2_3_b && (
-                  <textarea
-                    rows={2}
-                    value={form.Ton_tai_2_3_b}
-                    onChange={(e) => setField('Ton_tai_2_3_b', e.target.value)}
-                    placeholder="Nhập tồn tại hệ thống chữa cháy (Ton_tai_2_3_b)..."
-                    className="w-full px-3 py-2 text-sm bg-red-50/40 border border-red-300 rounded-lg"
-                  />
+                  <div className="bg-red-50/70 border border-red-200 rounded-lg p-3">
+                    <label className="block text-xs font-semibold text-[#dc2626] mb-1">
+                      Tồn tại 2.3.b (Ton_tai_2_3_b)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={form.Ton_tai_2_3_b}
+                      onChange={(e) => setField('Ton_tai_2_3_b', e.target.value)}
+                      placeholder="Nhập tồn tại hệ thống báo cháy tự động (Ton_tai_2_3_b)..."
+                      className="w-full px-3 py-2 text-sm bg-white border border-red-300 rounded-lg"
+                    />
                     <ND106ViolationPicker
                       violations={data.ND106 || []}
                       sectionGroup="KQ_2_1_g"
                       onInsertViolation={(txt) => handleInsertND106Violation('Ton_tai_2_3_b', txt)}
                     />
+                  </div>
                 )}
               </div>
 
-              {/* 2.3.c (nước / bột / khí) */}
+              {/* 2.3.c (nước / bọt / khí) */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-slate-800">
-                    2.3.c) Phương tiện chữa cháy ban đầu (Nước / Bột / Khí)
+                    2.3.c) Hệ thống chữa cháy (bằng nước, bằng bọt và bằng khí)
                   </label>
                   <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
                     <input
@@ -1263,51 +1275,59 @@ export function PC03Editor({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[11px] text-slate-500 mb-1">
-                      Chữa cháy nước (KQ_2_3_c_nuoc)
+                      Hệ thống chữa cháy bằng nước (KQ_2_3_c_nuoc)
                     </label>
                     <textarea
                       rows={2}
                       value={form.KQ_2_3_c_nuoc}
                       onChange={(e) => setField('KQ_2_3_c_nuoc', e.target.value)}
+                      placeholder="Vách tường, Sprinkler, Drencher, trạm bơm, nguồn nước..."
                       className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] text-slate-500 mb-1">
-                      Bình bột ABC/BC (KQ_2_3_c_bot)
+                      Hệ thống chữa cháy bằng bọt (Foam) (KQ_2_3_c_bot)
                     </label>
                     <textarea
                       rows={2}
                       value={form.KQ_2_3_c_bot}
                       onChange={(e) => setField('KQ_2_3_c_bot', e.target.value)}
+                      placeholder="Nếu có..."
                       className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] text-slate-500 mb-1">
-                      Bình khí CO2 (KQ_2_3_c_khi)
+                      Hệ thống chữa cháy bằng khí (KQ_2_3_c_khi)
                     </label>
                     <textarea
                       rows={2}
                       value={form.KQ_2_3_c_khi}
                       onChange={(e) => setField('KQ_2_3_c_khi', e.target.value)}
+                      placeholder="FM-200, Nitơ, CO2... (nếu có)"
                       className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                     />
                   </div>
                 </div>
                 {expandedDefects.Ton_tai_2_3_c && (
-                  <textarea
-                    rows={2}
-                    value={form.Ton_tai_2_3_c}
-                    onChange={(e) => setField('Ton_tai_2_3_c', e.target.value)}
-                    placeholder="Nhập tồn tại phương tiện chữa cháy (Ton_tai_2_3_c)..."
-                    className="w-full px-3 py-2 text-sm bg-red-50/40 border border-red-300 rounded-lg"
-                  />
+                  <div className="bg-red-50/70 border border-red-200 rounded-lg p-3">
+                    <label className="block text-xs font-semibold text-[#dc2626] mb-1">
+                      Tồn tại 2.3.c (Ton_tai_2_3_c)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={form.Ton_tai_2_3_c}
+                      onChange={(e) => setField('Ton_tai_2_3_c', e.target.value)}
+                      placeholder="Nhập tồn tại hệ thống chữa cháy (Ton_tai_2_3_c)..."
+                      className="w-full px-3 py-2 text-sm bg-white border border-red-300 rounded-lg"
+                    />
                     <ND106ViolationPicker
                       violations={data.ND106 || []}
                       sectionGroup="KQ_2_1_g"
                       onInsertViolation={(txt) => handleInsertND106Violation('Ton_tai_2_3_c', txt)}
                     />
+                  </div>
                 )}
               </div>
 
@@ -1315,7 +1335,7 @@ export function PC03Editor({
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-slate-800">
-                    2.3.d) Hệ thống tăng áp cầu thang, hút khói sự cố (KQ_2_3_d)
+                    2.3.d) Phương tiện chiếu sáng sự cố và chỉ dẫn thoát nạn (KQ_2_3_d)
                   </label>
                   <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
                     <input
@@ -1339,30 +1359,35 @@ export function PC03Editor({
                   rows={2}
                   value={form.KQ_2_3_d}
                   onChange={(e) => setField('KQ_2_3_d', e.target.value)}
+                  placeholder="Nhập kết quả kiểm tra bố trí đèn, cường độ sáng, chiều cao biển báo EXIT, đấu nối nguồn..."
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
                 {expandedDefects.Ton_tai_2_3_d && (
-                  <textarea
-                    rows={2}
-                    value={form.Ton_tai_2_3_d}
-                    onChange={(e) => setField('Ton_tai_2_3_d', e.target.value)}
-                    placeholder="Nhập tồn tại hệ thống hút khói, tăng áp (Ton_tai_2_3_d)..."
-                    className="w-full px-3 py-2 text-sm bg-red-50/40 border border-red-300 rounded-lg"
-                  />
+                  <div className="bg-red-50/70 border border-red-200 rounded-lg p-3">
+                    <label className="block text-xs font-semibold text-[#dc2626] mb-1">
+                      Tồn tại 2.3.d (Ton_tai_2_3_d)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={form.Ton_tai_2_3_d}
+                      onChange={(e) => setField('Ton_tai_2_3_d', e.target.value)}
+                      placeholder="Nhập tồn tại đèn chiếu sáng sự cố, chỉ dẫn thoát nạn (Ton_tai_2_3_d)..."
+                      className="w-full px-3 py-2 text-sm bg-white border border-red-300 rounded-lg"
+                    />
                     <ND106ViolationPicker
                       violations={data.ND106 || []}
-                      sectionGroup="KQ_2_1_f"
+                      sectionGroup="KQ_2_1_g"
                       onInsertViolation={(txt) => handleInsertND106Violation('Ton_tai_2_3_d', txt)}
                     />
+                  </div>
                 )}
               </div>
 
-              {/* 2.3.e */}
+              {/* 2.3.đ */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-slate-800">
-                    2.3.e) Đèn chiếu sáng sự cố, chỉ dẫn thoát nạn EXIT &amp; giải pháp ngăn cháy
-                    (KQ_2_3_e)
+                    2.3.đ) Hệ thống điện phục vụ phòng cháy và chữa cháy (KQ_2_3_e)
                   </label>
                   <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
                     <input
@@ -1386,21 +1411,27 @@ export function PC03Editor({
                   rows={2}
                   value={form.KQ_2_3_e}
                   onChange={(e) => setField('KQ_2_3_e', e.target.value)}
+                  placeholder="Nhập kết quả kiểm tra nguồn ưu tiên, máy phát/máy biến áp, thử nghiệm bằng tay và liên động..."
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
                 {expandedDefects.Ton_tai_2_3_e && (
-                  <textarea
-                    rows={2}
-                    value={form.Ton_tai_2_3_e}
-                    onChange={(e) => setField('Ton_tai_2_3_e', e.target.value)}
-                    placeholder="Nhập tồn tại đèn sự cố, thoát nạn (Ton_tai_2_3_e)..."
-                    className="w-full px-3 py-2 text-sm bg-red-50/40 border border-red-300 rounded-lg"
-                  />
+                  <div className="bg-red-50/70 border border-red-200 rounded-lg p-3">
+                    <label className="block text-xs font-semibold text-[#dc2626] mb-1">
+                      Tồn tại 2.3.đ (Ton_tai_2_3_e)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={form.Ton_tai_2_3_e}
+                      onChange={(e) => setField('Ton_tai_2_3_e', e.target.value)}
+                      placeholder="Nhập tồn tại hệ thống điện phục vụ PCCC (Ton_tai_2_3_e)..."
+                      className="w-full px-3 py-2 text-sm bg-white border border-red-300 rounded-lg"
+                    />
                     <ND106ViolationPicker
                       violations={data.ND106 || []}
-                      sectionGroup="KQ_2_1_f"
+                      sectionGroup="KQ_2_1_g"
                       onInsertViolation={(txt) => handleInsertND106Violation('Ton_tai_2_3_e', txt)}
                     />
+                  </div>
                 )}
               </div>
             </div>
@@ -1409,7 +1440,7 @@ export function PC03Editor({
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-sm font-bold text-[#0f2942]">
-                  2.4. Kết nối thiết bị truyền tin báo sự cố PCCC (KQ_2_4_truyen_tin)
+                  2.4. Thiết bị truyền tin báo cháy &amp; khai báo, cập nhật dữ liệu PCCC, CNCH (KQ_2_4_truyen_tin)
                 </h3>
                 <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer whitespace-nowrap">
                   <input
