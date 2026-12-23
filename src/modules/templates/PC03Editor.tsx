@@ -16,6 +16,8 @@ import { createEmptyPC03Record, PC03_SECTION_21_ITEMS } from '../../config/templ
 import {
   BootstrapData,
   FacilityRecord,
+  HangMucCongTrinhRecord,
+  KetQuaKTHTRecord,
   PC03PhraseColumn,
   PC03Record,
   TenPhuong,
@@ -24,6 +26,8 @@ import { buildFacilityAddress, formatNumber } from '../../utils/format';
 import { PC03PreviewModal } from './PC03PreviewModal';
 import { PC03ParticipantsBuilder } from './PC03ParticipantsBuilder';
 import { PC03DocumentsCrossRefPanel } from './PC03DocumentsCrossRefPanel';
+import { ND106ViolationPicker } from './ND106ViolationPicker';
+import { SystemEvaluationPanel, PC03PushPatch } from './SystemEvaluationPanel';
 import {
   buildWardTeamRows,
   CoopAgencyRepRow,
@@ -51,6 +55,8 @@ interface PC03EditorProps {
   onBack: () => void;
   onSaveDraft: (record: PC03Record) => Promise<PC03Record>;
   onExportDocsPdf: (record: PC03Record) => Promise<PC03Record>;
+  onSaveEvaluationHistory?: (records: KetQuaKTHTRecord[]) => Promise<void>;
+  onSaveHangMuc?: (record: HangMucCongTrinhRecord) => Promise<HangMucCongTrinhRecord>;
 }
 
 type WizardStep = 1 | 2 | 3 | 4;
@@ -106,6 +112,8 @@ export function PC03Editor({
   onBack,
   onSaveDraft,
   onExportDocsPdf,
+  onSaveEvaluationHistory,
+  onSaveHangMuc,
 }: PC03EditorProps) {
   const { showToast } = useToast();
 
@@ -361,6 +369,15 @@ export function PC03Editor({
       };
     });
     setOpenPhrasePicker(null);
+  };
+
+  const handleInsertND106Violation = (tonTaiKey: keyof PC03Record, formattedText: string) => {
+    setForm((prev) => {
+      const current = String(prev[tonTaiKey] || '').trim();
+      const next = current ? `${current}\n- ${formattedText}` : `- ${formattedText}`;
+      return { ...prev, [tonTaiKey]: next };
+    });
+    showToast('success', 'Đã chèn lỗi vi phạm NĐ 106/69 vào mục tồn tại.');
   };
 
   const handleAutoSummarize = () => {
@@ -1023,6 +1040,11 @@ export function PC03Editor({
                           placeholder="Mô tả cụ thể thiếu sót, tồn tại hoặc hành vi vi phạm để tự động tổng hợp..."
                           className="w-full px-3 py-2 text-sm bg-white border border-red-300 rounded-lg focus:outline-none focus:border-[#dc2626]"
                         />
+                        <ND106ViolationPicker
+                          violations={data.ND106 || []}
+                          sectionGroup={item.kqKey}
+                          onInsertViolation={(txt) => handleInsertND106Violation(item.tonTaiKey, txt)}
+                        />
                       </div>
                     )}
                   </div>
@@ -1035,6 +1057,41 @@ export function PC03Editor({
         {/* STEP 3: 2.2 - 2.4 */}
         {step === 3 && (
           <div className="space-y-6">
+            {(() => {
+              const currentFac = data.DS_coso.find((f) => f.ID_coso === form.ID_coso) || initialFacility;
+              if (!currentFac) return null;
+              return (
+                <SystemEvaluationPanel
+                  facility={currentFac}
+                  idBBKT={form.ID_BBKT}
+                  currentOfficerName={currentOfficerName || ''}
+                  rules={data.Tieu_chuan_PCCC || []}
+                  hangMucList={data.Hang_muc_cong_trinh || []}
+                  historyList={data.Ket_qua_KT_HT || []}
+                  nd106List={data.ND106 || []}
+                  onSaveHistory={onSaveEvaluationHistory}
+                  onSaveHangMuc={onSaveHangMuc}
+                  onPushToPC03={(patch: PC03PushPatch) => {
+                    Object.entries(patch.fieldUpdates).forEach(([k, val]) => {
+                      setField(k as keyof PC03Record, val);
+                    });
+                    if (patch.defectFieldsToExpand.length > 0) {
+                      setExpandedDefects((prev) => {
+                        const next = { ...prev };
+                        patch.defectFieldsToExpand.forEach((f) => {
+                          next[f] = true;
+                        });
+                        return next;
+                      });
+                    }
+                    showToast(
+                      'success',
+                      `Đã đẩy kết quả vào PC03 (${patch.summaryCount.passed} đạt, ${patch.summaryCount.failed} không đạt, ${patch.summaryCount.unobservable} không thể KT).`
+                    );
+                  }}
+                />
+              );
+            })()}
             {/* 2.2 */}
             <div className="space-y-2.5 pb-5 border-b border-slate-200">
               <div className="flex items-center justify-between gap-3">
@@ -1072,6 +1129,11 @@ export function PC03Editor({
                     onChange={(e) => setField('Ton_tai_2_2', e.target.value)}
                     className="w-full px-3 py-2 text-sm bg-white border border-red-300 rounded-lg"
                   />
+                    <ND106ViolationPicker
+                      violations={data.ND106 || []}
+                      sectionGroup="2.2"
+                      onInsertViolation={(txt) => handleInsertND106Violation('Ton_tai_2_2', txt)}
+                    />
                 </div>
               )}
             </div>
@@ -1120,6 +1182,11 @@ export function PC03Editor({
                     placeholder="Nhập tồn tại hệ thống báo cháy (Ton_tai_2_3_a)..."
                     className="w-full px-3 py-2 text-sm bg-red-50/40 border border-red-300 rounded-lg"
                   />
+                    <ND106ViolationPicker
+                      violations={data.ND106 || []}
+                      sectionGroup="KQ_2_1_g"
+                      onInsertViolation={(txt) => handleInsertND106Violation('Ton_tai_2_3_a', txt)}
+                    />
                 )}
               </div>
 
@@ -1161,6 +1228,11 @@ export function PC03Editor({
                     placeholder="Nhập tồn tại hệ thống chữa cháy (Ton_tai_2_3_b)..."
                     className="w-full px-3 py-2 text-sm bg-red-50/40 border border-red-300 rounded-lg"
                   />
+                    <ND106ViolationPicker
+                      violations={data.ND106 || []}
+                      sectionGroup="KQ_2_1_g"
+                      onInsertViolation={(txt) => handleInsertND106Violation('Ton_tai_2_3_b', txt)}
+                    />
                 )}
               </div>
 
@@ -1231,6 +1303,11 @@ export function PC03Editor({
                     placeholder="Nhập tồn tại phương tiện chữa cháy (Ton_tai_2_3_c)..."
                     className="w-full px-3 py-2 text-sm bg-red-50/40 border border-red-300 rounded-lg"
                   />
+                    <ND106ViolationPicker
+                      violations={data.ND106 || []}
+                      sectionGroup="KQ_2_1_g"
+                      onInsertViolation={(txt) => handleInsertND106Violation('Ton_tai_2_3_c', txt)}
+                    />
                 )}
               </div>
 
@@ -1272,6 +1349,11 @@ export function PC03Editor({
                     placeholder="Nhập tồn tại hệ thống hút khói, tăng áp (Ton_tai_2_3_d)..."
                     className="w-full px-3 py-2 text-sm bg-red-50/40 border border-red-300 rounded-lg"
                   />
+                    <ND106ViolationPicker
+                      violations={data.ND106 || []}
+                      sectionGroup="KQ_2_1_f"
+                      onInsertViolation={(txt) => handleInsertND106Violation('Ton_tai_2_3_d', txt)}
+                    />
                 )}
               </div>
 
@@ -1314,6 +1396,11 @@ export function PC03Editor({
                     placeholder="Nhập tồn tại đèn sự cố, thoát nạn (Ton_tai_2_3_e)..."
                     className="w-full px-3 py-2 text-sm bg-red-50/40 border border-red-300 rounded-lg"
                   />
+                    <ND106ViolationPicker
+                      violations={data.ND106 || []}
+                      sectionGroup="KQ_2_1_f"
+                      onInsertViolation={(txt) => handleInsertND106Violation('Ton_tai_2_3_e', txt)}
+                    />
                 )}
               </div>
             </div>
@@ -1355,6 +1442,11 @@ export function PC03Editor({
                     onChange={(e) => setField('Ton_tai_2_4', e.target.value)}
                     className="w-full px-3 py-2 text-sm bg-white border border-red-300 rounded-lg"
                   />
+                    <ND106ViolationPicker
+                      violations={data.ND106 || []}
+                      sectionGroup="2.4"
+                      onInsertViolation={(txt) => handleInsertND106Violation('Ton_tai_2_4', txt)}
+                    />
                 </div>
               )}
             </div>
