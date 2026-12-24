@@ -329,7 +329,9 @@ export type SystemGroupKey =
   | 'bao_chay'
   | 'sprinkler'
   | 'thoat_nan'
-  | 'pt_ban_dau';
+  | 'pt_ban_dau'
+  | 'dien_pccc'
+  | 'truyen_tin';
 
 export type SystemEvaluationStatus =
   | 'BatBuoc'
