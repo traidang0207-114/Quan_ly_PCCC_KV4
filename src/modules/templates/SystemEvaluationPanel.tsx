@@ -131,6 +131,8 @@ export function SystemEvaluationPanel({
     vach_tuong: createEmptyEvaluationState('vach_tuong'),
     bao_chay: createEmptyEvaluationState('bao_chay'),
     sprinkler: createEmptyEvaluationState('sprinkler'),
+    chua_chay_bot: createEmptyEvaluationState('chua_chay_bot'),
+    chua_chay_khi: createEmptyEvaluationState('chua_chay_khi'),
     thoat_nan: createEmptyEvaluationState('thoat_nan'),
     pt_ban_dau: createEmptyEvaluationState('pt_ban_dau'),
     dien_pccc: createEmptyEvaluationState('dien_pccc'),
@@ -244,12 +246,28 @@ export function SystemEvaluationPanel({
     const defectFieldsToExpand: string[] = [];
 
     computedList.forEach(({ plan, state, status, outcome }) => {
+      const isOptional23c =
+        plan.pc03ResultField === 'KQ_2_3_c_nuoc' ||
+        plan.pc03ResultField === 'KQ_2_3_c_bot' ||
+        plan.pc03ResultField === 'KQ_2_3_c_khi';
       if (status === 'MienTru') {
-        fieldUpdates[plan.pc03ResultField] = `${plan.groupName}: Không thuộc diện bắt buộc lắp đặt theo quy định (${plan.exemptionReason}).`;
+        if (isOptional23c) {
+          // Để trống để bản xem trước tự ẩn hệ thống không bắt buộc
+          if (!fieldUpdates[plan.pc03ResultField]) {
+            fieldUpdates[plan.pc03ResultField] = '';
+          }
+        } else {
+          const prevRes = fieldUpdates[plan.pc03ResultField] || '';
+          const msg = `${plan.groupName}: Không thuộc diện bắt buộc lắp đặt theo quy định (${plan.exemptionReason}).`;
+          fieldUpdates[plan.pc03ResultField] = prevRes ? `${prevRes}\n${msg}` : msg;
+        }
         return;
       }
       if (outcome.pc03SummaryText) {
-        fieldUpdates[plan.pc03ResultField] = outcome.pc03SummaryText;
+        const prevRes = fieldUpdates[plan.pc03ResultField] || '';
+        fieldUpdates[plan.pc03ResultField] = prevRes
+          ? `${prevRes}\n${outcome.pc03SummaryText}`
+          : outcome.pc03SummaryText;
       }
       if (outcome.finalConclusion === 'KhongDat') {
         const pickedViolations = nd106List.filter((v) => state.selectedND106Ids.includes(v.ID_loi));
@@ -718,7 +736,7 @@ export function SystemEvaluationPanel({
                   )}
 
                   {plan.groupKey === 'bao_chay' && (
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
                       <label className="space-y-1">
                         <span className="font-medium text-slate-700">Tủ trung tâm</span>
                         <select
@@ -771,24 +789,6 @@ export function SystemEvaluationPanel({
                           <option value="Đầy đủ, hoạt động tốt">Đầy đủ, hoạt động tốt</option>
                           <option value="Thiếu/Hư hỏng">Thiếu/Hư hỏng</option>
                           <option value="Không kiểm tra được">Không kiểm tra được</option>
-                        </select>
-                      </label>
-                      <label className="space-y-1">
-                        <span className="font-medium text-slate-700">Truyền tin báo cháy</span>
-                        <select
-                          value={state.baoChay.ketNoiTruyenTin}
-                          onChange={(e) =>
-                            updateState('bao_chay', (s) => ({
-                              ...s,
-                              baoChay: { ...s.baoChay, ketNoiTruyenTin: e.target.value as typeof s.baoChay.ketNoiTruyenTin },
-                            }))
-                          }
-                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
-                        >
-                          <option value="">-- Chọn --</option>
-                          <option value="Đã kết nối">Đã kết nối</option>
-                          <option value="Chưa kết nối">Chưa kết nối</option>
-                          <option value="Không áp dụng">Không áp dụng</option>
                         </select>
                       </label>
                     </div>
@@ -847,6 +847,124 @@ export function SystemEvaluationPanel({
                           <option value="">-- Chọn --</option>
                           <option value="Thông thoáng, tốt">Thông thoáng, tốt</option>
                           <option value="Bị sơn/Che khuất/Hỏng">Bị sơn/Che khuất/Hỏng</option>
+                          <option value="Không kiểm tra được">Không kiểm tra được</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+
+                  {plan.groupKey === 'chua_chay_bot' && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+                      <label className="space-y-1">
+                        <span className="font-medium text-slate-700">Bộ trộn bọt (Foam)</span>
+                        <select
+                          value={state.chuaChayBot.boTronBot}
+                          onChange={(e) =>
+                            updateState('chua_chay_bot', (s) => ({
+                              ...s,
+                              chuaChayBot: { ...s.chuaChayBot, boTronBot: e.target.value as typeof s.chuaChayBot.boTronBot },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                        >
+                          <option value="">-- Chọn --</option>
+                          <option value="Hoạt động bình thường">Hoạt động bình thường</option>
+                          <option value="Lỗi/Hỏng">Lỗi/Hỏng</option>
+                          <option value="Không kiểm tra được">Không kiểm tra được</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-medium text-slate-700">Bồn chứa chất tạo bọt</span>
+                        <select
+                          value={state.chuaChayBot.bonChuaBot}
+                          onChange={(e) =>
+                            updateState('chua_chay_bot', (s) => ({
+                              ...s,
+                              chuaChayBot: { ...s.chuaChayBot, bonChuaBot: e.target.value as typeof s.chuaChayBot.bonChuaBot },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                        >
+                          <option value="">-- Chọn --</option>
+                          <option value="Đủ lượng bọt, còn hạn">Đủ lượng bọt, còn hạn</option>
+                          <option value="Thiếu/Hết hạn">Thiếu/Hết hạn</option>
+                          <option value="Không kiểm tra được">Không kiểm tra được</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-medium text-slate-700">Đầu phun/lăng phun bọt</span>
+                        <select
+                          value={state.chuaChayBot.dauPhunLangBot}
+                          onChange={(e) =>
+                            updateState('chua_chay_bot', (s) => ({
+                              ...s,
+                              chuaChayBot: { ...s.chuaChayBot, dauPhunLangBot: e.target.value as typeof s.chuaChayBot.dauPhunLangBot },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                        >
+                          <option value="">-- Chọn --</option>
+                          <option value="Thông thoáng, tốt">Thông thoáng, tốt</option>
+                          <option value="Thiếu/Hư hỏng">Thiếu/Hư hỏng</option>
+                          <option value="Không kiểm tra được">Không kiểm tra được</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+
+                  {plan.groupKey === 'chua_chay_khi' && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+                      <label className="space-y-1">
+                        <span className="font-medium text-slate-700">Cụm bình khí</span>
+                        <select
+                          value={state.chuaChayKhi.cumBinhKhi}
+                          onChange={(e) =>
+                            updateState('chua_chay_khi', (s) => ({
+                              ...s,
+                              chuaChayKhi: { ...s.chuaChayKhi, cumBinhKhi: e.target.value as typeof s.chuaChayKhi.cumBinhKhi },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                        >
+                          <option value="">-- Chọn --</option>
+                          <option value="Đủ áp suất, niêm phong tốt">Đủ áp suất, niêm phong tốt</option>
+                          <option value="Tụt áp/Thiếu bình">Tụt áp/Thiếu bình</option>
+                          <option value="Không kiểm tra được">Không kiểm tra được</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-medium text-slate-700">Hệ thống điều khiển xả khí</span>
+                        <select
+                          value={state.chuaChayKhi.heThongDieuKhien}
+                          onChange={(e) =>
+                            updateState('chua_chay_khi', (s) => ({
+                              ...s,
+                              chuaChayKhi: { ...s.chuaChayKhi, heThongDieuKhien: e.target.value as typeof s.chuaChayKhi.heThongDieuKhien },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                        >
+                          <option value="">-- Chọn --</option>
+                          <option value="Hoạt động bình thường">Hoạt động bình thường</option>
+                          <option value="Báo lỗi/Hỏng">Báo lỗi/Hỏng</option>
+                          <option value="Không kiểm tra được">Không kiểm tra được</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-medium text-slate-700">Độ kín không gian bảo vệ</span>
+                        <select
+                          value={state.chuaChayKhi.doKinKhongGian}
+                          onChange={(e) =>
+                            updateState('chua_chay_khi', (s) => ({
+                              ...s,
+                              chuaChayKhi: { ...s.chuaChayKhi, doKinKhongGian: e.target.value as typeof s.chuaChayKhi.doKinKhongGian },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                        >
+                          <option value="">-- Chọn --</option>
+                          <option value="Đảm bảo kín, an toàn">Đảm bảo kín, an toàn</option>
+                          <option value="Hở/Chưa đảm bảo">Hở/Chưa đảm bảo</option>
                           <option value="Không kiểm tra được">Không kiểm tra được</option>
                         </select>
                       </label>

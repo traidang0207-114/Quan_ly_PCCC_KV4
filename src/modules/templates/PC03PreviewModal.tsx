@@ -451,19 +451,48 @@ export function PC03PreviewModal({ open, record, onClose }: PC03PreviewModalProp
                 <p className="pc03-justify" style={{ margin: '0 0 0.8mm', textIndent: '1.25cm' }}>
                   <strong>c)</strong> Hệ thống chữa cháy (bằng nước, bằng bọt và bằng khí):
                 </p>
-                <div style={{ paddingLeft: '1.25cm' }}>
-                  <p className="pc03-justify" style={{ margin: '0 0 0.6mm', whiteSpace: 'pre-line' }}>
-                    - <em>Hệ thống chữa cháy bằng nước:</em> {record.KQ_2_3_c_nuoc || '—'}
-                  </p>
-                  <p className="pc03-justify" style={{ margin: '0 0 0.6mm', whiteSpace: 'pre-line' }}>
-                    - <em>Hệ thống chữa cháy tự động bằng bọt (Foam) (nếu có):</em>{' '}
-                    {record.KQ_2_3_c_bot || '—'}
-                  </p>
-                  <p className="pc03-justify" style={{ margin: '0 0 0.8mm', whiteSpace: 'pre-line' }}>
-                    - <em>Hệ thống chữa cháy bằng khí (FM-200, Nitơ, CO2...) (nếu có):</em>{' '}
-                    {record.KQ_2_3_c_khi || '—'}
-                  </p>
-                </div>
+                {(() => {
+                  const isVisible23c = (val?: string) => {
+                    const t = String(val || '').trim();
+                    if (!t) return false;
+                    const low = t.toLowerCase();
+                    if (low.includes('không thuộc diện bắt buộc') || low.includes('không bắt buộc')) {
+                      return false;
+                    }
+                    return true;
+                  };
+                  const showNuoc = isVisible23c(record.KQ_2_3_c_nuoc);
+                  const showBot = isVisible23c(record.KQ_2_3_c_bot);
+                  const showKhi = isVisible23c(record.KQ_2_3_c_khi);
+                  if (!showNuoc && !showBot && !showKhi) {
+                    return (
+                      <div style={{ paddingLeft: '1.25cm' }}>
+                        <p className="pc03-justify" style={{ margin: '0 0 0.8mm', fontStyle: 'italic' }}>
+                          Không thuộc diện bắt buộc trang bị.
+                        </p>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div style={{ paddingLeft: '1.25cm' }}>
+                      {showNuoc && (
+                        <p className="pc03-justify" style={{ margin: '0 0 0.6mm', whiteSpace: 'pre-line' }}>
+                          - <em>Hệ thống chữa cháy bằng nước:</em> {record.KQ_2_3_c_nuoc}
+                        </p>
+                      )}
+                      {showBot && (
+                        <p className="pc03-justify" style={{ margin: '0 0 0.6mm', whiteSpace: 'pre-line' }}>
+                          - <em>Hệ thống chữa cháy tự động bằng bọt (Foam):</em> {record.KQ_2_3_c_bot}
+                        </p>
+                      )}
+                      {showKhi && (
+                        <p className="pc03-justify" style={{ margin: '0 0 0.8mm', whiteSpace: 'pre-line' }}>
+                          - <em>Hệ thống chữa cháy bằng khí (FM-200, Nitơ, CO2...):</em> {record.KQ_2_3_c_khi}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
                 {record.Ton_tai_2_3_c && (
                   <p
                     className="pc03-justify"
