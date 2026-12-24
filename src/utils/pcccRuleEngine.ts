@@ -74,6 +74,18 @@ export interface PTBanDauInputs {
   boTriViTri: 'Dễ thấy, dễ lấy' | 'Bị che khuất/Khó lấy' | 'Không kiểm tra được' | '';
 }
 
+export interface DienPcccInputs {
+  nguonUuTien: 'Đủ ≥ 02 nguồn' | 'Chỉ 01 nguồn/Thiếu' | 'Không kiểm tra được' | '';
+  chuyenMachTuDong: 'Tự động/Liên động tốt' | 'Lỗi/Không tự chuyển' | 'Không kiểm tra được' | '';
+  capDienBomPccc: 'Cấp đủ điện dự phòng' | 'Không cấp điện bơm' | 'Không áp dụng' | 'Không kiểm tra được' | '';
+}
+
+export interface TruyenTinInputs {
+  thietBiTruyenTin: 'Đã lắp đặt, hoạt động' | 'Chưa lắp (lộ trình 01/7/2027)' | 'Hư hỏng/Mất kết nối' | 'Không kiểm tra được' | '';
+  quyTrinhVanHanh: 'Đã niêm yết' | 'Chưa niêm yết' | 'Không áp dụng' | '';
+  khaiBaoCSDL: 'Đã khai báo đầy đủ' | 'Chưa đầy đủ/Chậm cập nhật' | 'Chưa khai báo' | '';
+}
+
 export interface SystemEvaluationState {
   groupKey: SystemGroupKey;
   statusOverride?: SystemEvaluationStatus; // TuTrangBi / ApDungQCVNCu / BatBuoc / MienTru
@@ -86,6 +98,8 @@ export interface SystemEvaluationState {
   sprinkler: SprinklerInputs;
   thoatNan: ThoatNanInputs;
   ptBanDau: PTBanDauInputs;
+  dienPccc: DienPcccInputs;
+  truyenTin: TruyenTinInputs;
 }
 
 export interface ComputedCriterionResult {
@@ -142,6 +156,16 @@ export function createEmptyEvaluationState(groupKey: SystemGroupKey): SystemEval
       soBinhThucTe: '',
       hanSuDungApSuat: '',
       boTriViTri: '',
+    },
+    dienPccc: {
+      nguonUuTien: '',
+      chuyenMachTuDong: '',
+      capDienBomPccc: '',
+    },
+    truyenTin: {
+      thietBiTruyenTin: '',
+      quyTrinhVanHanh: '',
+      khaiBaoCSDL: '',
     },
   };
 }
@@ -323,8 +347,8 @@ export function evaluateRequiredSystems(
   const baoChayPlan: EvaluatedSystemPlan = {
     groupKey: 'bao_chay',
     groupName: 'Hệ thống báo cháy tự động',
-    pc03ResultField: 'KQ_2_3_a',
-    pc03DefectField: 'Ton_tai_2_3_a',
+    pc03ResultField: 'KQ_2_3_b',
+    pc03DefectField: 'Ton_tai_2_3_b',
     defaultStatus: bcRequired ? 'BatBuoc' : 'MienTru',
     exemptionReason: bcRequired
       ? ''
@@ -374,8 +398,8 @@ export function evaluateRequiredSystems(
   const thoatNanPlan: EvaluatedSystemPlan = {
     groupKey: 'thoat_nan',
     groupName: 'Lối thoát nạn, đèn Exit & chiếu sáng sự cố',
-    pc03ResultField: 'KQ_2_1_e',
-    pc03DefectField: 'Ton_tai_2_1_e',
+    pc03ResultField: 'KQ_2_3_d',
+    pc03DefectField: 'Ton_tai_2_3_d',
     defaultStatus: 'BatBuoc',
     exemptionReason: '',
     thresholds: {
@@ -396,8 +420,8 @@ export function evaluateRequiredSystems(
   const ptBanDauPlan: EvaluatedSystemPlan = {
     groupKey: 'pt_ban_dau',
     groupName: 'Phương tiện chữa cháy ban đầu (Bình CC xách tay/xe đẩy)',
-    pc03ResultField: 'KQ_2_3_d',
-    pc03DefectField: 'Ton_tai_2_3_d',
+    pc03ResultField: 'KQ_2_3_a',
+    pc03DefectField: 'Ton_tai_2_3_a',
     defaultStatus: 'BatBuoc',
     exemptionReason: '',
     thresholds: {
@@ -412,7 +436,58 @@ export function evaluateRequiredSystems(
     nd106Keywords: ['bình chữa cháy', 'phương tiện chữa cháy', 'bảo dưỡng', 'trang bị'],
   };
 
-  return [vachTuongPlan, baoChayPlan, sprinklerPlan, thoatNanPlan, ptBanDauPlan];
+  // 6) HỆ THỐNG ĐIỆN PHỤC VỤ PCCC (Mục 2.3.đ)
+  const dienRequired = vtRequired || spRequired || s.soTangNoi >= 5 || s.thamDuyet;
+  const dienRule = findRules(/điện phục vụ|nguồn điện|máy phát|ưu tiên/i)[0];
+  const dienPcccPlan: EvaluatedSystemPlan = {
+    groupKey: 'dien_pccc',
+    groupName: 'Hệ thống điện phục vụ phòng cháy và chữa cháy',
+    pc03ResultField: 'KQ_2_3_e',
+    pc03DefectField: 'Ton_tai_2_3_e',
+    defaultStatus: dienRequired ? 'BatBuoc' : 'MienTru',
+    exemptionReason: dienRequired
+      ? ''
+      : 'Công trình quy mô nhỏ, không có hệ thống bơm/PCCC yêu cầu nguồn điện ưu tiên độc lập.',
+    thresholds: {
+      ruleIds: dienRule ? [dienRule.ID_TC] : [],
+      yeuCauText:
+        dienRule?.Yeu_cau_bat_buoc ||
+        'Đảm bảo tối thiểu 02 nguồn điện ưu tiên (lưới + máy phát/dự phòng), chuyển mạch tự động/liên động tốt và cấp điện cho máy bơm chữa cháy khi mất điện lưới.',
+      canCuPhapLy: dienRule?.Can_cu_phap_ly || 'QCVN 06:2022/BXD; TCVN 7336:2021 (Điều 8)',
+      ghiChu: dienRule?.Ghi_chu_hien_hanh,
+    },
+    nd106Keywords: ['điện', 'nguồn điện', 'dự phòng', 'máy phát', 'quá tải'],
+  };
+
+  // 7) THIẾT BỊ TRUYỀN TIN BÁO CHÁY & KHAI BÁO CSDL PCCC (Mục 2.4)
+  const ttRule = findRules(/truyền tin|cơ sở dữ liệu|csdl/i)[0];
+  const truyenTinPlan: EvaluatedSystemPlan = {
+    groupKey: 'truyen_tin',
+    groupName: 'Thiết bị truyền tin báo cháy & khai báo CSDL PCCC, CNCH',
+    pc03ResultField: 'KQ_2_4_truyen_tin',
+    pc03DefectField: 'Ton_tai_2_4',
+    defaultStatus: 'BatBuoc',
+    exemptionReason: '',
+    thresholds: {
+      ruleIds: ttRule ? [ttRule.ID_TC] : [],
+      yeuCauText:
+        ttRule?.Yeu_cau_bat_buoc ||
+        'Trang bị, duy trì thiết bị truyền tin báo cháy kết nối hệ thống CSDL PCCC&CNCH (lộ trình trước 01/7/2027), niêm yết quy trình vận hành và khai báo đầy đủ dữ liệu.',
+      canCuPhapLy: ttRule?.Can_cu_phap_ly || 'Điều 24, 25, 26, khoản 2 Điều 27 Nghị định 105/2025/NĐ-CP',
+      ghiChu: ttRule?.Ghi_chu_hien_hanh,
+    },
+    nd106Keywords: ['truyền tin', 'khai báo', 'cơ sở dữ liệu', 'csdl'],
+  };
+
+  return [
+    vachTuongPlan,
+    baoChayPlan,
+    sprinklerPlan,
+    thoatNanPlan,
+    ptBanDauPlan,
+    dienPcccPlan,
+    truyenTinPlan,
+  ];
 }
 
 /**
@@ -600,6 +675,89 @@ export function computeSystemOutcome(
         expected: 'Dễ thấy, dễ lấy',
         actual: pt.boTriViTri || 'Chưa nhập',
         result: pt.boTriViTri === 'Dễ thấy, dễ lấy' ? 'Dat' : pt.boTriViTri === 'Bị che khuất/Khó lấy' ? 'KhongDat' : pt.boTriViTri === 'Không kiểm tra được' ? 'KhongTheKT' : 'ChuaNhap',
+      }
+    );
+  } else if (plan.groupKey === 'dien_pccc') {
+    const dp = state.dienPccc;
+    criteria.push(
+      {
+        label: 'Nguồn điện ưu tiên cấp cho PCCC',
+        expected: 'Đủ ≥ 02 nguồn',
+        actual: dp.nguonUuTien || 'Chưa nhập',
+        result:
+          dp.nguonUuTien === 'Đủ ≥ 02 nguồn'
+            ? 'Dat'
+            : dp.nguonUuTien === 'Chỉ 01 nguồn/Thiếu'
+            ? 'KhongDat'
+            : dp.nguonUuTien === 'Không kiểm tra được'
+            ? 'KhongTheKT'
+            : 'ChuaNhap',
+      },
+      {
+        label: 'Thử nghiệm chuyển mạch & liên động',
+        expected: 'Tự động/Liên động tốt',
+        actual: dp.chuyenMachTuDong || 'Chưa nhập',
+        result:
+          dp.chuyenMachTuDong === 'Tự động/Liên động tốt'
+            ? 'Dat'
+            : dp.chuyenMachTuDong === 'Lỗi/Không tự chuyển'
+            ? 'KhongDat'
+            : dp.chuyenMachTuDong === 'Không kiểm tra được'
+            ? 'KhongTheKT'
+            : 'ChuaNhap',
+      },
+      {
+        label: 'Cấp điện dự phòng cho bơm chữa cháy',
+        expected: 'Cấp đủ điện dự phòng',
+        actual: dp.capDienBomPccc || 'Chưa nhập',
+        result:
+          dp.capDienBomPccc === 'Cấp đủ điện dự phòng'
+            ? 'Dat'
+            : dp.capDienBomPccc === 'Không cấp điện bơm'
+            ? 'KhongDat'
+            : dp.capDienBomPccc === 'Không kiểm tra được'
+            ? 'KhongTheKT'
+            : 'ChuaNhap',
+      }
+    );
+  } else if (plan.groupKey === 'truyen_tin') {
+    const tt = state.truyenTin;
+    criteria.push(
+      {
+        label: 'Thiết bị truyền tin báo cháy',
+        expected: 'Đã lắp đặt, hoạt động',
+        actual: tt.thietBiTruyenTin || 'Chưa nhập',
+        result:
+          tt.thietBiTruyenTin === 'Đã lắp đặt, hoạt động' ||
+          tt.thietBiTruyenTin === 'Chưa lắp (lộ trình 01/7/2027)'
+            ? 'Dat'
+            : tt.thietBiTruyenTin === 'Hư hỏng/Mất kết nối'
+            ? 'KhongDat'
+            : tt.thietBiTruyenTin === 'Không kiểm tra được'
+            ? 'KhongTheKT'
+            : 'ChuaNhap',
+      },
+      {
+        label: 'Niêm yết quy trình vận hành',
+        expected: 'Đã niêm yết',
+        actual: tt.quyTrinhVanHanh || 'Chưa nhập',
+        result:
+          tt.quyTrinhVanHanh === 'Đã niêm yết'
+            ? 'Dat'
+            : tt.quyTrinhVanHanh === 'Chưa niêm yết'
+            ? 'KhongDat'
+            : 'ChuaNhap',
+      },
+      {
+        label: 'Khai báo, cập nhật CSDL PCCC&CNCH',
+        expected: 'Đã khai báo đầy đủ',
+        actual: tt.khaiBaoCSDL || 'Chưa nhập',
+        result:
+          tt.khaiBaoCSDL === 'Đã khai báo đầy đủ'
+            ? 'Dat'
+            : tt.khaiBaoCSDL === 'Chưa đầy đủ/Chậm cập nhật' || tt.khaiBaoCSDL === 'Chưa khai báo'
+            ? 'KhongDat'
+            : 'ChuaNhap',
       }
     );
   }
