@@ -328,6 +328,8 @@ export type SystemGroupKey =
   | 'vach_tuong'
   | 'bao_chay'
   | 'sprinkler'
+  | 'chua_chay_bot'
+  | 'chua_chay_khi'
   | 'thoat_nan'
   | 'pt_ban_dau'
   | 'dien_pccc'
@@ -365,6 +367,27 @@ export interface KetQuaKTHTRecord {
   Ghi_chu_loi_ND106: string;
 }
 
+// 14) Sheet: Ke_hoach_Kiem_tra (Danh sách kế hoạch / thông báo kiểm tra PCCC)
+export interface KeHoachKiemTraRecord {
+  ID_KH: string;
+  So_Ke_hoach: string;
+  So_Thong_bao: string;
+  Ngay_Thong_bao: string;
+  Dot_kiem_tra: string;
+  Phuong: string;
+  STT_trong_TB: string | number;
+  Ten_co_so: string;
+  Dia_chi: string;
+  Ngay_KT: string;
+  Gio_KT: string;
+  Can_bo_phu_trach: string;
+  Thanh_phan_doan_KT: string;
+  Trang_thai_KT: string;
+  Ghi_chu: string;
+  ID_coso: string;
+  ID_BBKT: string;
+}
+
 export interface BootstrapData {
   CBKT: CBKTRecord[];
   Khupho: KhuphoRecord[];
@@ -379,6 +402,7 @@ export interface BootstrapData {
   Tieu_chuan_PCCC?: TieuChuanPCCCRecord[];
   Hang_muc_cong_trinh?: HangMucCongTrinhRecord[];
   Ket_qua_KT_HT?: KetQuaKTHTRecord[];
+  Ke_hoach_Kiem_tra?: KeHoachKiemTraRecord[];
   users: UserAccount[];
 }
 
