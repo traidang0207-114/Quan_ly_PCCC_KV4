@@ -133,6 +133,8 @@ export function SystemEvaluationPanel({
     sprinkler: createEmptyEvaluationState('sprinkler'),
     thoat_nan: createEmptyEvaluationState('thoat_nan'),
     pt_ban_dau: createEmptyEvaluationState('pt_ban_dau'),
+    dien_pccc: createEmptyEvaluationState('dien_pccc'),
+    truyen_tin: createEmptyEvaluationState('truyen_tin'),
   });
 
   const updateState = (
@@ -962,6 +964,126 @@ export function SystemEvaluationPanel({
                           <option value="Dễ thấy, dễ lấy">Dễ thấy, dễ lấy</option>
                           <option value="Bị che khuất/Khó lấy">Bị che khuất/Khó lấy</option>
                           <option value="Không kiểm tra được">Không kiểm tra được</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+
+                  {plan.groupKey === 'dien_pccc' && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+                      <label className="space-y-1">
+                        <span className="font-medium text-slate-700">Nguồn điện ưu tiên</span>
+                        <select
+                          value={state.dienPccc.nguonUuTien}
+                          onChange={(e) =>
+                            updateState('dien_pccc', (s) => ({
+                              ...s,
+                              dienPccc: { ...s.dienPccc, nguonUuTien: e.target.value as typeof s.dienPccc.nguonUuTien },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                        >
+                          <option value="">-- Chọn --</option>
+                          <option value="Đủ ≥ 02 nguồn">Đủ ≥ 02 nguồn</option>
+                          <option value="Chỉ 01 nguồn/Thiếu">Chỉ 01 nguồn/Thiếu</option>
+                          <option value="Không kiểm tra được">Không kiểm tra được</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-medium text-slate-700">Chuyển mạch & liên động</span>
+                        <select
+                          value={state.dienPccc.chuyenMachTuDong}
+                          onChange={(e) =>
+                            updateState('dien_pccc', (s) => ({
+                              ...s,
+                              dienPccc: { ...s.dienPccc, chuyenMachTuDong: e.target.value as typeof s.dienPccc.chuyenMachTuDong },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                        >
+                          <option value="">-- Chọn --</option>
+                          <option value="Tự động/Liên động tốt">Tự động/Liên động tốt</option>
+                          <option value="Lỗi/Không tự chuyển">Lỗi/Không tự chuyển</option>
+                          <option value="Không kiểm tra được">Không kiểm tra được</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-medium text-slate-700">Cấp điện bơm chữa cháy</span>
+                        <select
+                          value={state.dienPccc.capDienBomPccc}
+                          onChange={(e) =>
+                            updateState('dien_pccc', (s) => ({
+                              ...s,
+                              dienPccc: { ...s.dienPccc, capDienBomPccc: e.target.value as typeof s.dienPccc.capDienBomPccc },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                        >
+                          <option value="">-- Chọn --</option>
+                          <option value="Cấp đủ điện dự phòng">Cấp đủ điện dự phòng</option>
+                          <option value="Không cấp điện bơm">Không cấp điện bơm</option>
+                          <option value="Không áp dụng">Không áp dụng</option>
+                          <option value="Không kiểm tra được">Không kiểm tra được</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+
+                  {plan.groupKey === 'truyen_tin' && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+                      <label className="space-y-1">
+                        <span className="font-medium text-slate-700">Thiết bị truyền tin báo cháy</span>
+                        <select
+                          value={state.truyenTin.thietBiTruyenTin}
+                          onChange={(e) =>
+                            updateState('truyen_tin', (s) => ({
+                              ...s,
+                              truyenTin: { ...s.truyenTin, thietBiTruyenTin: e.target.value as typeof s.truyenTin.thietBiTruyenTin },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                        >
+                          <option value="">-- Chọn --</option>
+                          <option value="Đã lắp đặt, hoạt động">Đã lắp đặt, hoạt động</option>
+                          <option value="Chưa lắp (lộ trình 01/7/2027)">Chưa lắp (lộ trình 01/7/2027)</option>
+                          <option value="Hư hỏng/Mất kết nối">Hư hỏng/Mất kết nối</option>
+                          <option value="Không kiểm tra được">Không kiểm tra được</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-medium text-slate-700">Niêm yết quy trình vận hành</span>
+                        <select
+                          value={state.truyenTin.quyTrinhVanHanh}
+                          onChange={(e) =>
+                            updateState('truyen_tin', (s) => ({
+                              ...s,
+                              truyenTin: { ...s.truyenTin, quyTrinhVanHanh: e.target.value as typeof s.truyenTin.quyTrinhVanHanh },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                        >
+                          <option value="">-- Chọn --</option>
+                          <option value="Đã niêm yết">Đã niêm yết</option>
+                          <option value="Chưa niêm yết">Chưa niêm yết</option>
+                          <option value="Không áp dụng">Không áp dụng</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-medium text-slate-700">Khai báo CSDL PCCC&amp;CNCH</span>
+                        <select
+                          value={state.truyenTin.khaiBaoCSDL}
+                          onChange={(e) =>
+                            updateState('truyen_tin', (s) => ({
+                              ...s,
+                              truyenTin: { ...s.truyenTin, khaiBaoCSDL: e.target.value as typeof s.truyenTin.khaiBaoCSDL },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                        >
+                          <option value="">-- Chọn --</option>
+                          <option value="Đã khai báo đầy đủ">Đã khai báo đầy đủ</option>
+                          <option value="Chưa đầy đủ/Chậm cập nhật">Chưa đầy đủ/Chậm cập nhật</option>
+                          <option value="Chưa khai báo">Chưa khai báo</option>
                         </select>
                       </label>
                     </div>
