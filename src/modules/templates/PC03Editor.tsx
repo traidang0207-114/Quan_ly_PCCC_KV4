@@ -61,6 +61,92 @@ interface PC03EditorProps {
 
 type WizardStep = 1 | 2 | 3 | 4;
 
+const KIEN_NGHI_PRESETS: { label: string; text: string }[] = [
+  {
+    label: '1. Nội quy PCCC&CNCH',
+    text: '- Người đứng đầu cơ sở ban hành hoặc tham mưu người có thẩm quyền ban hành nội quy PCCC, CNCH phù hợp với tính chất, đặc điểm hoạt động của cơ sở và phổ biến, niêm yết ở vị trí dễ thấy (quy định tại Khoản 3 Điều 8 Nghị định số 105/2025/NĐ-CP ngày 15/5/2025 của Chính phủ).',
+  },
+  {
+    label: '2. Hồ sơ PCCC&CNCH',
+    text: '- Người đứng đầu cơ sở lập, quản lý, cập nhật hồ sơ về PCCC, CNCH của cơ sở (quy định tại Khoản 2 Điều 4 Nghị định số 105/2025/NĐ-CP ngày 15/5/2025 của Chính phủ).',
+  },
+  {
+    label: '3. Tự kiểm tra thường xuyên',
+    text: '- Người đứng đầu cơ sở quyết định thời gian, phạm vi và hình thức ghi nhận kết quả tự kiểm tra thường xuyên đối với cơ sở thuộc phạm vi quản lý nhưng không quá 01 tháng một lần (quy định tại Khoản 1 Điều 14 Nghị định số 105/2025/NĐ-CP ngày 15/5/2025 của Chính phủ).',
+  },
+  {
+    label: '4. Tự kiểm tra định kỳ (PC02/PC04)',
+    text: '- Người đứng đầu cơ sở hoặc người được phân công thực hiện kiểm tra định kỳ về PCCC 06 tháng một lần đối với cơ sở thuộc Phụ lục II Nghị định số 105/2025/NĐ-CP; kết thúc kiểm tra lập biên bản Mẫu số PC02; gửi báo cáo Mẫu số PC04 đến cơ quan Công an, cơ quan chuyên môn về xây dựng trực tiếp quản lý hoặc cập nhật lên hệ thống CSDL về PCCC, CNCH và truyền tin báo cháy trước ngày 15/6 và trước ngày 15/12 hằng năm (quy định tại Khoản 2 Điều 14 Nghị định số 105/2025/NĐ-CP ngày 15/5/2025 của Chính phủ).',
+  },
+  {
+    label: '5. Đội PCCC / phân công nhiệm vụ',
+    text: '- Người đứng đầu cơ sở có từ 20 người thường xuyên làm việc trở lên phải thành lập và duy trì hoạt động Đội PCCC và CNCH cơ sở; cơ sở dưới 20 người phải phân công người thực hiện nhiệm vụ PCCC và CNCH bằng văn bản (quy định tại Khoản 2 Điều 20 Nghị định số 105/2025/NĐ-CP ngày 15/5/2025 của Chính phủ).',
+  },
+  {
+    label: '6. Thiết bị truyền tin báo cháy',
+    text: '- Người đứng đầu cơ sở phải trang bị, duy trì hoạt động và tự chi trả chi phí duy trì hoạt động của thiết bị truyền tin báo cháy, cập nhật dữ liệu và kết nối với hệ thống CSDL về PCCC, CNCH và truyền tin báo cháy (quy định tại Điểm b Khoản 1 Điều 25 Nghị định số 105/2025/NĐ-CP ngày 15/5/2025 của Chính phủ).',
+  },
+  {
+    label: '7. Khai báo CSDL PCCC',
+    text: '- Người đứng đầu cơ sở có trách nhiệm khai báo, cập nhật thông tin của cơ sở vào phần mềm khai báo của hệ thống CSDL về PCCC, CNCH và truyền tin báo cháy theo hướng dẫn của Cục Cảnh sát PCCC và CNCH, Bộ Công an và chịu trách nhiệm về tính chính xác của thông tin đã khai báo (quy định tại Khoản 1 Điều 26 Nghị định số 105/2025/NĐ-CP ngày 15/5/2025 của Chính phủ).',
+  },
+  {
+    label: '8. Huấn luyện nghiệp vụ',
+    text: '- Tổ chức huấn luyện nghiệp vụ PCCC, CNCH cho người đứng đầu cơ sở, thành viên Đội PCCC và CNCH cơ sở (quy định tại Điểm c Khoản 2 Điều 13 Thông tư số 36/2025/TT-BCA ngày 15/5/2025 của Bộ Công an).',
+  },
+  {
+    label: '9. Kinh phí bảo dưỡng PT',
+    text: '- Lãnh đạo cơ sở phải bảo đảm kinh phí phục vụ công tác quản lý, bảo quản, bảo dưỡng phương tiện PCCC, CNCH trong phạm vi quản lý (quy định tại Điểm đ Khoản 1 Điều 8 Thông tư số 36/2025/TT-BCA ngày 15/5/2025 của Bộ Công an).',
+  },
+  {
+    label: '10. Phương án CC, CNCH',
+    text: '- Lãnh đạo cơ sở phải tiến hành xây dựng, tổ chức thực tập phương án chữa cháy, CNCH (quy định tại Điểm đ Khoản 3 Điều 8 Luật PCCC&CNCH số 55/2024/QH15 ngày 30/12/2024 của Quốc hội).',
+  },
+  {
+    label: '11. Bảo hiểm cháy, nổ bắt buộc',
+    text: '- Lãnh đạo cơ sở thuộc danh mục quy định tại Phụ lục VII Nghị định số 105/2025/NĐ-CP phải mua bảo hiểm cháy, nổ bắt buộc đối với tài sản của cơ sở (quy định tại Khoản 1 Điều 35 Nghị định số 105/2025/NĐ-CP ngày 15/5/2025 của Chính phủ).',
+  },
+  {
+    label: '12. Trang bị báo cháy, EXIT, mặt nạ',
+    text: '- Trang bị, lắp đặt hệ thống báo cháy tự động, đèn chiếu sáng sự cố, biển chỉ dẫn thoát nạn, mặt nạ phòng độc cho công trình theo quy định tại TCVN 3890-2023 và QCVN 10:2025/BXD.',
+  },
+  {
+    label: '13. Thực tập PA định kỳ (Đ16 NĐ 105)',
+    text: '- Phối hợp với Đội Chữa cháy và CNCH Khu vực 4 tổ chức thực tập Phương án chữa cháy và cứu nạn, cứu hộ định kỳ hằng năm theo quy định tại Khoản 1 Điều 16 Nghị định số 105/2025/NĐ-CP ngày 15/5/2025 của Chính phủ.',
+  },
+  {
+    label: '14. Ca trực & tuần tra ban đêm',
+    text: '- Ban hành quyết định thành lập, quy chế hoạt động của Đội PCCC cơ sở và hằng ngày phân công chức năng, nhiệm vụ, ca trực cụ thể cho từng đội viên; tổ chức tuần tra canh gác tại cơ sở (nhất là ban đêm) để kịp thời phát hiện, khắc phục thiếu sót, sai phạm về PCCC và xử lý kịp thời khi có sự cố cháy, nổ xảy ra.',
+  },
+  {
+    label: '15. Lưu ý xử phạt nếu không thực hiện',
+    text: '- Đội Chữa cháy và CNCH Khu vực 4 sẽ tiến hành kiểm tra các điều kiện an toàn về PCCC và CNCH đối với cơ sở và xử phạt vi phạm hành chính nếu người đứng đầu cơ sở không tổ chức thực hiện các nội dung kiến nghị nêu trên theo quy định.',
+  },
+];
+
+const HUONG_DAN_TANG_CUONG_PRESETS: { label: string; text: string }[] = [
+  {
+    label: 'Tự kiểm tra thường xuyên',
+    text: '- Duy trì công tác tự kiểm tra về PCCC và CNCH thường xuyên tại cơ sở, kiểm tra đầy đủ các khu vực, hạng mục, hệ thống để kịp thời phát hiện và khắc phục những tồn tại, vi phạm về PCCC và CNCH trong quá trình hoạt động (thực hiện thường xuyên).',
+  },
+  {
+    label: 'Tuyên truyền, tập huấn & thực tập PA',
+    text: '- Thường xuyên tổ chức tuyên truyền, tập huấn kiến thức, kỹ năng về PCCC và CNCH cho cán bộ, công nhân viên; tổ chức tự thực tập phương án chữa cháy và CNCH phù hợp với quy mô và tính chất hoạt động của cơ sở.',
+  },
+  {
+    label: 'An toàn điện & sắp xếp hàng hóa',
+    text: '- Quản lý chặt chẽ nguồn lửa, nguồn nhiệt, hệ thống điện (tắt các thiết bị tiêu thụ điện không cần thiết trước khi hết giờ làm việc); sắp xếp vật tư, hàng hóa bảo đảm khoảng cách an toàn tối thiểu 0,5m đối với tủ điện, bảng điện và không cản trở lối thoát nạn, phương tiện PCCC.',
+  },
+  {
+    label: 'Bảo dưỡng phương tiện & trực cơ sở',
+    text: '- Thực hiện quản lý, bảo quản, bảo dưỡng phương tiện, hệ thống PCCC và CNCH định kỳ theo Thông tư số 36/2025/TT-BCA (ghi nhận tại Sổ theo dõi); duy trì chế độ trực sẵn sàng chữa cháy của Đội PCCC và CNCH cơ sở, cập nhật đầy đủ hồ sơ quản lý PCCC.',
+  },
+  {
+    label: 'Lộ trình truyền tin báo cháy (01/7/2027)',
+    text: '- Thực hiện khai báo, cập nhật đầy đủ dữ liệu về PCCC và CNCH; hoàn thành trang bị và kết nối thiết bị truyền tin báo cháy với hệ thống Cơ sở dữ liệu về PCCC, CNCH trước ngày 01/7/2027 theo khoản 2 Điều 27 Nghị định số 105/2025/NĐ-CP.',
+  },
+];
+
 function applyFacilityBaseFields(base: PC03Record, f: FacilityRecord): PC03Record {
   const quyMoParts = [
     `${f['Số tầng hầm'] || 0} tầng hầm`,
@@ -1532,28 +1618,163 @@ export function PC03Editor({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Nội dung kiến nghị (Noi_dung_kien_nghi)
-                </label>
+              <div className="space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Nội dung kiến nghị (Noi_dung_kien_nghi)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const allText = KIEN_NGHI_PRESETS.map((p) => p.text).join('\n');
+                      const cur = String(form.Noi_dung_kien_nghi || '').trim();
+                      setField('Noi_dung_kien_nghi', cur ? `${cur}\n${allText}` : allText);
+                      showToast('Đã chèn đủ 15 nội dung kiến nghị chuẩn', 'success');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[#0f2942] bg-slate-100 hover:bg-slate-200 rounded-md transition-colors self-start sm:self-auto"
+                  >
+                    <ListChecks className="w-3.5 h-3.5" />
+                    <span>Chèn tất cả 15 ý</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {KIEN_NGHI_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        const cur = String(form.Noi_dung_kien_nghi || '').trim();
+                        if (cur.includes(preset.text)) {
+                          showToast('Kiến nghị này đã có trong nội dung', 'info');
+                          return;
+                        }
+                        setField('Noi_dung_kien_nghi', cur ? `${cur}\n${preset.text}` : preset.text);
+                      }}
+                      className="px-2.5 py-1 text-[11px] font-medium text-[#0f2942] bg-amber-50/70 hover:bg-amber-100 border border-amber-200 rounded-full transition-colors"
+                    >
+                      + {preset.label}
+                    </button>
+                  ))}
+                </div>
+
                 <textarea
-                  rows={4}
+                  rows={5}
                   value={form.Noi_dung_kien_nghi}
                   onChange={(e) => setField('Noi_dung_kien_nghi', e.target.value)}
+                  placeholder="Chọn nhanh các nội dung kiến nghị phía trên hoặc nhập nội dung..."
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Hướng dẫn tăng cường công tác PCCC&amp;CNCH (Huong_dan_tang_cuong)
-                </label>
-                <textarea
-                  rows={2}
-                  value={form.Huong_dan_tang_cuong}
-                  onChange={(e) => setField('Huong_dan_tang_cuong', e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                />
+              <div className="space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Hướng dẫn tăng cường công tác PCCC&amp;CNCH (Huong_dan_tang_cuong)
+                  </label>
+                  <div className="flex items-center gap-2 self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        let next = String(form.Huong_dan_tang_cuong || '').trim();
+                        for (const p of HUONG_DAN_TANG_CUONG_PRESETS.slice(0, 2)) {
+                          if (!next.includes(p.text)) {
+                            next = next ? `${next}\n${p.text}` : p.text;
+                          }
+                        }
+                        setField('Huong_dan_tang_cuong', next);
+                        showToast('Đã chọn nhanh 2 mẫu hướng dẫn chuẩn', 'success');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[#0f2942] bg-slate-100 hover:bg-slate-200 rounded-md transition-colors"
+                    >
+                      <ListChecks className="w-3.5 h-3.5" />
+                      <span>Chọn 2 mẫu chuẩn</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        let next = String(form.Huong_dan_tang_cuong || '');
+                        for (const p of HUONG_DAN_TANG_CUONG_PRESETS) {
+                          next = next.replace(p.text, '');
+                        }
+                        next = next
+                          .split('\n')
+                          .map((line) => line.trim())
+                          .filter(Boolean)
+                          .join('\n');
+                        setField('Huong_dan_tang_cuong', next);
+                      }}
+                      className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800"
+                    >
+                      Bỏ chọn mẫu
+                    </button>
+                  </div>
+                </div>
+
+                <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 bg-slate-50/60">
+                  {HUONG_DAN_TANG_CUONG_PRESETS.map((preset) => {
+                    const checked = String(form.Huong_dan_tang_cuong || '').includes(preset.text);
+                    return (
+                      <label
+                        key={preset.label}
+                        className={`flex items-start gap-2.5 p-2.5 cursor-pointer transition-colors ${
+                          checked ? 'bg-blue-50/80' : 'hover:bg-slate-100/70'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const cur = String(form.Huong_dan_tang_cuong || '');
+                            if (e.target.checked) {
+                              if (!cur.includes(preset.text)) {
+                                const trimmed = cur.trim();
+                                setField(
+                                  'Huong_dan_tang_cuong',
+                                  trimmed ? `${trimmed}\n${preset.text}` : preset.text
+                                );
+                              }
+                            } else {
+                              const cleaned = cur
+                                .replace(preset.text, '')
+                                .split('\n')
+                                .map((line) => line.trim())
+                                .filter(Boolean)
+                                .join('\n');
+                              setField('Huong_dan_tang_cuong', cleaned);
+                            }
+                          }}
+                          className="mt-0.5 rounded border-slate-300 text-[#0f2942] focus:ring-[#0f2942] shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p
+                            className={`text-xs font-semibold ${
+                              checked ? 'text-[#0f2942]' : 'text-slate-800'
+                            }`}
+                          >
+                            {preset.label}
+                          </p>
+                          <p className="text-[11px] text-slate-500 leading-relaxed mt-0.5">
+                            {preset.text.replace(/^-\s*/, '')}
+                          </p>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-slate-500 mb-1">
+                    Nội dung đưa vào biên bản (có thể chỉnh sửa hoặc nhập thêm bên dưới):
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={form.Huong_dan_tang_cuong}
+                    onChange={(e) => setField('Huong_dan_tang_cuong', e.target.value)}
+                    placeholder="Tích chọn các mẫu hướng dẫn phía trên hoặc tự nhập nội dung..."
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
+                  />
+                </div>
               </div>
             </div>
 
