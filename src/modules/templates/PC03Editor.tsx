@@ -16,6 +16,7 @@ import { createEmptyPC03Record, PC03_SECTION_21_ITEMS } from '../../config/templ
 import {
   BootstrapData,
   FacilityRecord,
+  KeHoachKiemTraRecord,
   HangMucCongTrinhRecord,
   KetQuaKTHTRecord,
   PC03PhraseColumn,
@@ -188,6 +189,40 @@ function makeInitialFacilityRepRows(f: FacilityRecord): FacilityRepRow[] {
   ];
 }
 
+const MILITARY_RANKS = [
+  'Đại tá',
+  'Thượng tá',
+  'Trung tá',
+  'Thiếu tá',
+  'Đại úy',
+  'Thượng úy',
+  'Trung úy',
+  'Thiếu úy',
+];
+
+function normalizeSignerRankAndRole(hoTen: string, chucVu: string): { hoTen: string; chucVu: string } {
+  const cleanName = (hoTen || '').trim();
+  const cleanRole = (chucVu || '').trim();
+  for (const rank of MILITARY_RANKS) {
+    const regex = new RegExp(`^${rank}\\s*[–—-]\\s*(.+)$`, 'i');
+    const match = cleanRole.match(regex);
+    if (match) {
+      const nextName = cleanName.toLowerCase().startsWith(rank.toLowerCase())
+        ? cleanName
+        : `${rank} ${cleanName}`.trim();
+      return { hoTen: nextName, chucVu: match[1].trim() };
+    }
+  }
+  return { hoTen: cleanName, chucVu: cleanRole };
+}
+
+const TRANG_BI_DOI_PCCC_PRESETS: string[] = [
+  'Đã trang bị đầy đủ phương tiện PCCC và CNCH cho Đội PCCC cơ sở theo quy định tại Phụ lục I Thông tư số 36/2025/TT-BCA (quần áo chữa cháy, mũ, ủng, găng tay, mặt nạ lọc độc, đèn pin, dụng cụ phá dỡ thô sơ...).',
+  'Đã trang bị cơ bản phương tiện chữa cháy ban đầu; chưa trang bị đầy đủ quần áo chữa cháy, ủng, găng tay, mặt nạ lọc độc cho thành viên Đội PCCC cơ sở.',
+  'Đội PCCC cơ sở được trang bị một số bình chữa cháy xách tay và dụng cụ phá dỡ thông thường, cần bổ sung đầy đủ theo định mức quy định.',
+  'Cơ sở không thuộc diện bắt buộc thành lập Đội PCCC cơ sở/chuyên ngành.',
+];
+
 export function PC03Editor({
   data,
   initialRecord,
@@ -239,7 +274,17 @@ export function PC03Editor({
   const [coopRows, setCoopRows] = useState<CoopAgencyRepRow[]>(initialCoop.rows);
 
   const [form, setForm] = useState<PC03Record>(() => {
-    if (initialRecord) return { ...initialRecord };
+    if (initialRecord) {
+      const norm = normalizeSignerRankAndRole(
+        initialRecord.Ho_ten_DD_doan_KT,
+        initialRecord.Chuc_vu_DD_doan_KT
+      );
+      return {
+        ...initialRecord,
+        Ho_ten_DD_doan_KT: norm.hoTen,
+        Chuc_vu_DD_doan_KT: norm.chucVu,
+      };
+    }
     let blank = createEmptyPC03Record();
     if (initialFacility) {
       blank = applyFacilityBaseFields(blank, initialFacility);
@@ -247,8 +292,9 @@ export function PC03Editor({
       blank.Thanh_phan_doan_KT = formatInspectionTeam(wardRows);
       const leader = getSignerFromTeam(wardRows, 'Trưởng đoàn');
       if (leader) {
-        blank.Ho_ten_DD_doan_KT = leader.hoTen;
-        blank.Chuc_vu_DD_doan_KT = leader.chucVu;
+        const norm = normalizeSignerRankAndRole(leader.hoTen, leader.chucVu);
+        blank.Ho_ten_DD_doan_KT = norm.hoTen;
+        blank.Chuc_vu_DD_doan_KT = norm.chucVu;
       }
       const repRows = makeInitialFacilityRepRows(initialFacility);
       blank.Dai_dien_co_so = formatFacilityReps(repRows);
@@ -265,6 +311,9 @@ export function PC03Editor({
 
   const [facilitySearch, setFacilitySearch] = useState('');
   const [showFacilityDropdown, setShowFacilityDropdown] = useState(false);
+  const [planSearch, setPlanSearch] = useState('');
+  const [planWardFilter, setPlanWardFilter] = useState<string>('ALL');
+  const [showPlanDropdown, setShowPlanDropdown] = useState(false);
   const [openPhrasePicker, setOpenPhrasePicker] = useState<PC03PhraseColumn | null>(null);
   const [expandedDefects, setExpandedDefects] = useState<Record<string, boolean>>({});
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -308,6 +357,31 @@ export function PC03Editor({
       .slice(0, 12);
   }, [data.DS_coso, facilitySearch]);
 
+  const inspectionPlans = data.Ke_hoach_Kiem_tra || [];
+
+  const planWards = useMemo(() => {
+    const set = new Set<string>();
+    inspectionPlans.forEach((p) => {
+      if (p.Phuong && String(p.Phuong).trim()) set.add(String(p.Phuong).trim());
+    });
+    return Array.from(set);
+  }, [inspectionPlans]);
+
+  const matchingPlans = useMemo(() => {
+    const q = planSearch.trim().toLowerCase();
+    return inspectionPlans
+      .filter((p) => {
+        if (planWardFilter !== 'ALL' && String(p.Phuong || '').trim() !== planWardFilter) {
+          return false;
+        }
+        if (!q) return true;
+        return `${p.ID_KH} ${p.Ten_co_so} ${p.Dia_chi} ${p.Phuong} ${p.So_Ke_hoach} ${p.So_Thong_bao} ${p.Ngay_KT} ${p.ID_coso}`
+          .toLowerCase()
+          .includes(q);
+      })
+      .slice(0, 30);
+  }, [inspectionPlans, planSearch, planWardFilter]);
+
   const setField = <K extends keyof PC03Record>(key: K, val: PC03Record[K]) => {
     setForm((prev) => ({ ...prev, [key]: val }));
   };
@@ -321,10 +395,13 @@ export function PC03Editor({
       ...prev,
       Thanh_phan_doan_KT: formatted,
       ...(leader
-        ? {
-            Ho_ten_DD_doan_KT: leader.hoTen,
-            Chuc_vu_DD_doan_KT: leader.chucVu,
-          }
+        ? (() => {
+            const norm = normalizeSignerRankAndRole(leader.hoTen, leader.chucVu);
+            return {
+              Ho_ten_DD_doan_KT: norm.hoTen,
+              Chuc_vu_DD_doan_KT: norm.chucVu,
+            };
+          })()
         : {}),
     }));
   };
@@ -391,7 +468,8 @@ export function PC03Editor({
       const wardRows = buildWardTeamRows(f['Tên phường'], data.CBKT);
       setTeamRows(wardRows);
       nextTeamText = formatInspectionTeam(wardRows);
-      leaderSigner = getSignerFromTeam(wardRows, 'Trưởng đoàn');
+      const rawLeader = getSignerFromTeam(wardRows, 'Trưởng đoàn');
+      leaderSigner = rawLeader ? normalizeSignerRankAndRole(rawLeader.hoTen, rawLeader.chucVu) : null;
     }
 
     setForm((prev) => {
@@ -416,6 +494,106 @@ export function PC03Editor({
       'Đã điền tự động thông tin cơ sở',
       'info',
       `Đã đồng bộ địa chỉ, đại diện cơ sở, quy mô và tải hồ sơ đối chiếu của ${f['Tên cơ sở']}.`
+    );
+  };
+
+  const handleSelectPlanRow = (plan: KeHoachKiemTraRecord) => {
+    const matchedFac =
+      (plan.ID_coso ? data.DS_coso.find((f) => f.ID_coso === plan.ID_coso) : undefined) ||
+      data.DS_coso.find(
+        (f) => String(f['Tên cơ sở'] || '').trim().toLowerCase() === String(plan.Ten_co_so || '').trim().toLowerCase()
+      );
+
+    // Format Thông báo kiểm tra đầy đủ (giữ nguyên trích yếu/đơn vị nếu có trong So_Thong_bao)
+    const rawSoTB = String(plan.So_Thong_bao || '').trim();
+    const rawNgayTB = String(plan.Ngay_Thong_bao || '').trim();
+    let tbText = rawSoTB;
+    if (tbText && !/^thông báo/i.test(tbText)) {
+      tbText = `Thông báo số ${tbText}`;
+    }
+    if (rawNgayTB && tbText && !tbText.toLowerCase().includes(rawNgayTB.toLowerCase())) {
+      tbText = `${tbText} ngày ${rawNgayTB}`;
+    }
+
+    // Parse Ngay_KT (DD/MM/YYYY) & Gio_KT (HH:MM)
+    let nextNgay = form.Ngay_KT;
+    let nextThang = form.Thang_KT;
+    let nextNam = form.Nam_KT;
+    const dateParts = String(plan.Ngay_KT || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (dateParts) {
+      nextNgay = dateParts[1].padStart(2, '0');
+      nextThang = dateParts[2].padStart(2, '0');
+      nextNam = dateParts[3];
+    }
+    let nextGio = form.Gio_KT;
+    let nextPhut = form.Phut_KT;
+    const timeParts = String(plan.Gio_KT || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (timeParts) {
+      nextGio = timeParts[1].padStart(2, '0');
+      nextPhut = timeParts[2];
+    }
+
+    if (matchedFac) {
+      const nextRepRows = makeInitialFacilityRepRows(matchedFac);
+      setFacilityRepRows(nextRepRows);
+      const formattedRep = formatFacilityReps(nextRepRows);
+
+      let nextTeamText = form.Thanh_phan_doan_KT;
+      let leaderSigner: { hoTen: string; chucVu: string } | null = null;
+      if (teamRows.length === 0) {
+        const wardRows = buildWardTeamRows(matchedFac['Tên phường'], data.CBKT);
+        setTeamRows(wardRows);
+        nextTeamText = formatInspectionTeam(wardRows);
+        const rawLeader = getSignerFromTeam(wardRows, 'Trưởng đoàn');
+        leaderSigner = rawLeader ? normalizeSignerRankAndRole(rawLeader.hoTen, rawLeader.chucVu) : null;
+      }
+
+      setForm((prev) => {
+        const withBase = applyFacilityBaseFields(prev, matchedFac);
+        return {
+          ...withBase,
+          Dai_dien_co_so: formattedRep,
+          Ho_ten_DD_co_so: nextRepRows[0]?.hoTen || withBase.Ho_ten_DD_co_so,
+          Thanh_phan_doan_KT: plan.Thanh_phan_doan_KT?.trim() || nextTeamText,
+          Can_cu_ke_hoach: String(plan.So_Ke_hoach || '').trim() || withBase.Can_cu_ke_hoach,
+          Thong_bao_kiem_tra: tbText || withBase.Thong_bao_kiem_tra,
+          Ngay_KT: nextNgay,
+          Thang_KT: nextThang,
+          Nam_KT: nextNam,
+          Gio_KT: nextGio,
+          Phut_KT: nextPhut,
+          ...(leaderSigner
+            ? {
+                Ho_ten_DD_doan_KT: leaderSigner.hoTen,
+                Chuc_vu_DD_doan_KT: leaderSigner.chucVu,
+              }
+            : {}),
+        };
+      });
+    } else {
+      setForm((prev) => ({
+        ...prev,
+        Ten_co_so: plan.Ten_co_so || prev.Ten_co_so,
+        Dia_chi_co_so: plan.Dia_chi ? `${plan.Dia_chi}${plan.Phuong ? `, P. ${plan.Phuong}` : ''}` : prev.Dia_chi_co_so,
+        Can_cu_ke_hoach: String(plan.So_Ke_hoach || '').trim() || prev.Can_cu_ke_hoach,
+        Thong_bao_kiem_tra: tbText || prev.Thong_bao_kiem_tra,
+        Thanh_phan_doan_KT: plan.Thanh_phan_doan_KT?.trim() || prev.Thanh_phan_doan_KT,
+        Ngay_KT: nextNgay,
+        Thang_KT: nextThang,
+        Nam_KT: nextNam,
+        Gio_KT: nextGio,
+        Phut_KT: nextPhut,
+      }));
+    }
+
+    setPlanSearch('');
+    setShowPlanDropdown(false);
+    showToast(
+      `Đã nạp từ kế hoạch ${plan.ID_KH}`,
+      matchedFac ? 'success' : 'warning',
+      matchedFac
+        ? `Đã ghép cơ sở ${matchedFac['Tên cơ sở']}, kế hoạch, thông báo và lịch kiểm tra.`
+        : `Chưa khớp ID_coso trong DS_coso — đã điền tạm tên, địa chỉ, kế hoạch và thông báo.`
     );
   };
 
@@ -554,14 +732,32 @@ export function PC03Editor({
   const deputySigner = useMemo(() => {
     const found = teamRows.find((r) => r.vaiTro === 'Phó Trưởng đoàn' && r.hoTen.trim());
     if (!found) return null;
-    return getSignerFromTeam([found], 'Phó Trưởng đoàn');
+    const raw = getSignerFromTeam([found], 'Phó Trưởng đoàn');
+    return raw ? normalizeSignerRankAndRole(raw.hoTen, raw.chucVu) : null;
   }, [teamRows]);
 
   const leaderSigner = useMemo(() => {
     const found = teamRows.find((r) => r.vaiTro === 'Trưởng đoàn' && r.hoTen.trim());
     if (!found) return null;
-    return getSignerFromTeam([found], 'Trưởng đoàn');
+    const raw = getSignerFromTeam([found], 'Trưởng đoàn');
+    return raw ? normalizeSignerRankAndRole(raw.hoTen, raw.chucVu) : null;
   }, [teamRows]);
+
+  // Tìm biên bản kiểm tra liền trước của cùng cơ sở để hỗ trợ Mục 2.2
+  const previousPC03Record = useMemo(() => {
+    if (!form.ID_coso) return null;
+    const candidates = (data.PC03_MailMerge || []).filter(
+      (r) => r.ID_coso === form.ID_coso && r.ID_BBKT !== form.ID_BBKT
+    );
+    if (candidates.length === 0) return null;
+    const toDateKey = (r: PC03Record) => {
+      const y = String(r.Nam_KT || '0').padStart(4, '0');
+      const m = String(r.Thang_KT || '0').padStart(2, '0');
+      const d = String(r.Ngay_KT || '0').padStart(2, '0');
+      return `${y}-${m}-${d}-${r.ID_BBKT || ''}`;
+    };
+    return [...candidates].sort((a, b) => toDateKey(b).localeCompare(toDateKey(a)))[0] || null;
+  }, [data.PC03_MailMerge, form.ID_coso, form.ID_BBKT]);
 
   const steps: { id: WizardStep; title: string; subtitle: string }[] = [
     { id: 1, title: '1. Thông tin chung & Đại diện', subtitle: 'Đoàn KT, Cơ sở & Đối chiếu HS' },
@@ -712,6 +908,92 @@ export function PC03Editor({
         {/* STEP 1 */}
         {step === 1 && (
           <div className="space-y-6">
+            {/* Quick-pick from Ke_hoach_Kiem_tra */}
+            {inspectionPlans.length > 0 && (
+              <div className="p-4 rounded-xl bg-sky-50/70 border border-sky-200 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-xs font-bold text-[#0f2942]">
+                    Chọn nhanh từ Kế hoạch kiểm tra (Ke_hoach_Kiem_tra — {inspectionPlans.length} cơ sở)
+                  </label>
+                  <select
+                    value={planWardFilter}
+                    onChange={(e) => {
+                      setPlanWardFilter(e.target.value);
+                      setShowPlanDropdown(true);
+                    }}
+                    className="px-2.5 py-1 text-xs bg-white border border-sky-300 rounded-md text-slate-700"
+                  >
+                    <option value="ALL">Tất cả phường</option>
+                    {planWards.map((w) => (
+                      <option key={w} value={w}>
+                        P. {w}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="relative">
+                  <Search className="w-4 h-4 text-sky-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={planSearch}
+                    onFocus={() => setShowPlanDropdown(true)}
+                    onChange={(e) => {
+                      setPlanSearch(e.target.value);
+                      setShowPlanDropdown(true);
+                    }}
+                    placeholder="Gõ tên cơ sở, số kế hoạch, số thông báo hoặc ngày kiểm tra để nạp nhanh..."
+                    className="w-full pl-10 pr-4 py-2 text-sm bg-white border border-sky-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
+                  />
+                  {showPlanDropdown && (
+                    <div className="absolute z-30 left-0 right-0 mt-1 max-h-72 overflow-y-auto bg-white border border-sky-200 rounded-lg shadow-lg divide-y divide-slate-100">
+                      {matchingPlans.length === 0 ? (
+                        <p className="p-3 text-xs text-slate-500">Không có cơ sở nào khớp bộ lọc kế hoạch.</p>
+                      ) : (
+                        matchingPlans.map((p) => (
+                          <button
+                            key={p.ID_KH}
+                            type="button"
+                            onClick={() => handleSelectPlanRow(p)}
+                            className="w-full text-left px-3.5 py-2.5 hover:bg-sky-50 transition-colors"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-sm font-semibold text-slate-900">
+                                {p.Ten_co_so}
+                              </p>
+                              <span className="text-[11px] font-mono text-sky-700 bg-sky-100 px-2 py-0.5 rounded">
+                                {p.ID_KH} · {p.Ngay_KT || 'Chưa rõ ngày'} {p.Gio_KT || ''}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-600 mt-0.5">
+                              P. {p.Phuong} · {p.Dia_chi}
+                              {p.ID_coso ? (
+                                <span className="ml-1.5 font-mono text-emerald-700">({p.ID_coso})</span>
+                              ) : (
+                                <span className="ml-1.5 text-amber-700">(chưa ghép ID_coso)</span>
+                              )}
+                            </p>
+                            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                              KH: {p.So_Ke_hoach || '—'} · TB: {p.So_Thong_bao || '—'}
+                              {p.Ngay_Thong_bao ? ` (${p.Ngay_Thong_bao})` : ''}
+                            </p>
+                          </button>
+                        ))
+                      )}
+                      <div className="p-2 bg-slate-50 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setShowPlanDropdown(false)}
+                          className="text-xs font-medium text-slate-600 hover:text-slate-900 px-2 py-1"
+                        >
+                          Đóng danh sách
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Searchable Facility Auto-Fill */}
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
               <label className="block text-xs font-bold text-[#0f2942]">
@@ -1100,12 +1382,24 @@ export function PC03Editor({
                     />
 
                     {item.extraKey && (
-                      <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-slate-600">
                           {item.extraLabel}
                         </label>
-                        <input
-                          type="text"
+                        <div className="flex flex-wrap gap-1.5">
+                          {TRANG_BI_DOI_PCCC_PRESETS.map((preset, pIdx) => (
+                            <button
+                              key={pIdx}
+                              type="button"
+                              onClick={() => setField(item.extraKey!, preset)}
+                              className="px-2 py-1 text-[11px] font-medium bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-md transition-colors text-left"
+                            >
+                              + Mẫu {pIdx + 1}: {preset.slice(0, 48)}...
+                            </button>
+                          ))}
+                        </div>
+                        <textarea
+                          rows={2}
                           value={String(form[item.extraKey] || '')}
                           onChange={(e) => setField(item.extraKey!, e.target.value)}
                           placeholder="Ghi rõ số lượng thành viên, quần áo, búa rìu, mặt nạ lọc độc..."
@@ -1198,6 +1492,82 @@ export function PC03Editor({
                   </span>
                 </label>
               </div>
+              {/* Tra cứu biên bản kiểm tra liền trước của cơ sở */}
+              {previousPC03Record ? (
+                <div className="bg-amber-50/70 border border-amber-200 rounded-lg p-3 space-y-2 text-xs">
+                  <div className="font-semibold text-amber-900">
+                    Tìm thấy biên bản liền trước: {previousPC03Record.ID_BBKT} (ngày{' '}
+                    {previousPC03Record.Ngay_KT || '...'}/{previousPC03Record.Thang_KT || '...'}/
+                    {previousPC03Record.Nam_KT || '....'})
+                  </div>
+                  {(previousPC03Record.Noi_dung_kien_nghi || previousPC03Record.Tong_hop_ton_tai_vi_pham) ? (
+                    <div className="text-slate-700 whitespace-pre-line max-h-32 overflow-y-auto bg-white/80 p-2 rounded border border-amber-100">
+                      {previousPC03Record.Noi_dung_kien_nghi || previousPC03Record.Tong_hop_ton_tai_vi_pham}
+                    </div>
+                  ) : (
+                    <div className="text-slate-600 italic">
+                      Biên bản liền trước không ghi nhận nội dung kiến nghị tồn tại.
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const prevRef = `${previousPC03Record.Ngay_KT || '...'}/${previousPC03Record.Thang_KT || '...'}/${previousPC03Record.Nam_KT || '....'}`;
+                        const content = (previousPC03Record.Noi_dung_kien_nghi || previousPC03Record.Tong_hop_ton_tai_vi_pham || '').trim();
+                        setField(
+                          'KQ_2_2_khac_phuc',
+                          content
+                            ? `Cơ sở đã thực hiện xong các nội dung kiến nghị tại Biên bản kiểm tra ngày ${prevRef} (${previousPC03Record.ID_BBKT}): ${content}`
+                            : 'Đã thực hiện xong các nội dung kiến nghị trước đây.'
+                        );
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                    >
+                      Đã khắc phục
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const prevRef = `${previousPC03Record.Ngay_KT || '...'}/${previousPC03Record.Thang_KT || '...'}/${previousPC03Record.Nam_KT || '....'}`;
+                        const content = (previousPC03Record.Noi_dung_kien_nghi || previousPC03Record.Tong_hop_ton_tai_vi_pham || '').trim();
+                        const text = content
+                          ? `Cơ sở chưa khắc phục xong các nội dung kiến nghị tại Biên bản kiểm tra ngày ${prevRef} (${previousPC03Record.ID_BBKT}): ${content}`
+                          : `Cơ sở chưa khắc phục xong các nội dung kiến nghị tại Biên bản kiểm tra ngày ${prevRef}.`;
+                        setField('KQ_2_2_khac_phuc', text);
+                        setField('Ton_tai_2_2', text);
+                        setExpandedDefects((prev) => ({ ...prev, Ton_tai_2_2: true }));
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white font-semibold"
+                    >
+                      Chưa khắc phục
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-slate-600 font-medium">Chưa có biên bản kiểm tra trước đó:</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setField('KQ_2_2_khac_phuc', 'Không có nội dung kiến nghị trước đây.')
+                    }
+                    className="px-2.5 py-1 rounded-md bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-medium"
+                  >
+                    Không có nội dung kiến nghị trước đây
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setField('KQ_2_2_khac_phuc', 'Đã thực hiện xong các nội dung kiến nghị trước đây.')
+                    }
+                    className="px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-medium"
+                  >
+                    Đã thực hiện xong các nội dung kiến nghị trước đây
+                  </button>
+                </div>
+              )}
+
               <textarea
                 rows={2}
                 value={form.KQ_2_2_khac_phuc}
