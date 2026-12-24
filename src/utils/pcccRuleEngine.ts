@@ -53,13 +53,24 @@ export interface BaoChayInputs {
   tuTrungTam: 'Hoạt động bình thường' | 'Báo lỗi/Tắt nguồn' | 'Không kiểm tra được' | '';
   nguonDuPhong: 'Đảm bảo' | 'Hỏng/Hết bình' | 'Không kiểm tra được' | '';
   dauBaoNutAnChuong: 'Đầy đủ, hoạt động tốt' | 'Thiếu/Hư hỏng' | 'Không kiểm tra được' | '';
-  ketNoiTruyenTin: 'Đã kết nối' | 'Chưa kết nối' | 'Không áp dụng' | '';
 }
 
 export interface SprinklerInputs {
   cumVanBom: 'Hoạt động bình thường' | 'Lỗi/Khóa van' | 'Không kiểm tra được' | '';
   apLucOng: 'Đạt ngưỡng' | 'Tụt áp' | 'Không kiểm tra được' | '';
   dauPhun: 'Thông thoáng, tốt' | 'Bị sơn/Che khuất/Hỏng' | 'Không kiểm tra được' | '';
+}
+
+export interface ChuaChayBotInputs {
+  boTronBot: 'Hoạt động bình thường' | 'Lỗi/Hỏng' | 'Không kiểm tra được' | '';
+  bonChuaBot: 'Đủ lượng bọt, còn hạn' | 'Thiếu/Hết hạn' | 'Không kiểm tra được' | '';
+  dauPhunLangBot: 'Thông thoáng, tốt' | 'Thiếu/Hư hỏng' | 'Không kiểm tra được' | '';
+}
+
+export interface ChuaChayKhiInputs {
+  cumBinhKhi: 'Đủ áp suất, niêm phong tốt' | 'Tụt áp/Thiếu bình' | 'Không kiểm tra được' | '';
+  heThongDieuKhien: 'Hoạt động bình thường' | 'Báo lỗi/Hỏng' | 'Không kiểm tra được' | '';
+  doKinKhongGian: 'Đảm bảo kín, an toàn' | 'Hở/Chưa đảm bảo' | 'Không kiểm tra được' | '';
 }
 
 export interface ThoatNanInputs {
@@ -96,6 +107,8 @@ export interface SystemEvaluationState {
   vachTuong: VachTuongInputs;
   baoChay: BaoChayInputs;
   sprinkler: SprinklerInputs;
+  chuaChayBot: ChuaChayBotInputs;
+  chuaChayKhi: ChuaChayKhiInputs;
   thoatNan: ThoatNanInputs;
   ptBanDau: PTBanDauInputs;
   dienPccc: DienPcccInputs;
@@ -140,12 +153,21 @@ export function createEmptyEvaluationState(groupKey: SystemGroupKey): SystemEval
       tuTrungTam: '',
       nguonDuPhong: '',
       dauBaoNutAnChuong: '',
-      ketNoiTruyenTin: '',
     },
     sprinkler: {
       cumVanBom: '',
       apLucOng: '',
       dauPhun: '',
+    },
+    chuaChayBot: {
+      boTronBot: '',
+      bonChuaBot: '',
+      dauPhunLangBot: '',
+    },
+    chuaChayKhi: {
+      cumBinhKhi: '',
+      heThongDieuKhien: '',
+      doKinKhongGian: '',
     },
     thoatNan: {
       soLoiThucTe: '',
@@ -374,8 +396,8 @@ export function evaluateRequiredSystems(
   const spRule = findRules(/sprinkler|tự động|fm200/i)[0];
   const sprinklerPlan: EvaluatedSystemPlan = {
     groupKey: 'sprinkler',
-    groupName: 'Hệ thống chữa cháy tự động (Sprinkler / Khí / Bọt)',
-    pc03ResultField: 'KQ_2_3_c_bot',
+    groupName: 'Hệ thống chữa cháy tự động bằng nước (Sprinkler)',
+    pc03ResultField: 'KQ_2_3_c_nuoc',
     pc03DefectField: 'Ton_tai_2_3_c',
     defaultStatus: spRequired ? 'BatBuoc' : 'MienTru',
     exemptionReason: spRequired
@@ -479,10 +501,56 @@ export function evaluateRequiredSystems(
     nd106Keywords: ['truyền tin', 'khai báo', 'cơ sở dữ liệu', 'csdl'],
   };
 
+  // 3b) CHỮA CHÁY TỰ ĐỘNG BẰNG BỌT (FOAM) - Mặc định miễn trừ nếu không thuộc diện
+  const botRequired = s.isXangDauGas;
+  const botRule = findRules(/bọt|foam/i)[0];
+  const chuaChayBotPlan: EvaluatedSystemPlan = {
+    groupKey: 'chua_chay_bot',
+    groupName: 'Hệ thống chữa cháy tự động bằng bọt (Foam)',
+    pc03ResultField: 'KQ_2_3_c_bot',
+    pc03DefectField: 'Ton_tai_2_3_c',
+    defaultStatus: botRequired ? 'BatBuoc' : 'MienTru',
+    exemptionReason: botRequired
+      ? ''
+      : 'Không thuộc diện bắt buộc lắp đặt hệ thống chữa cháy bằng bọt (Foam).',
+    thresholds: {
+      ruleIds: botRule ? [botRule.ID_TC] : [],
+      yeuCauText:
+        botRule?.Yeu_cau_bat_buoc ||
+        'Bộ trộn bọt, bồn chứa chất tạo bọt còn hạn sử dụng, đầu phun/lăng phun bọt thông thoáng, hoạt động tốt.',
+      canCuPhapLy: botRule?.Can_cu_phap_ly || 'QCVN 10:2025/BCA; TCVN 7336:2021',
+      ghiChu: botRule?.Ghi_chu_hien_hanh,
+    },
+    nd106Keywords: ['bọt', 'foam', 'chữa cháy'],
+  };
+
+  // 3c) CHỮA CHÁY BẰNG KHÍ (FM-200, Nitơ, CO2...) - Mặc định miễn trừ nếu không thuộc diện
+  const khiRequired = false;
+  const khiRule = findRules(/khí|fm-?200|co2|nitơ/i)[0];
+  const chuaChayKhiPlan: EvaluatedSystemPlan = {
+    groupKey: 'chua_chay_khi',
+    groupName: 'Hệ thống chữa cháy bằng khí (FM-200, Nitơ, CO2...)',
+    pc03ResultField: 'KQ_2_3_c_khi',
+    pc03DefectField: 'Ton_tai_2_3_c',
+    defaultStatus: khiRequired ? 'BatBuoc' : 'MienTru',
+    exemptionReason: 'Không thuộc diện bắt buộc lắp đặt hệ thống chữa cháy bằng khí.',
+    thresholds: {
+      ruleIds: khiRule ? [khiRule.ID_TC] : [],
+      yeuCauText:
+        khiRule?.Yeu_cau_bat_buoc ||
+        'Cụm bình khí đủ áp suất, niêm phong tốt, hệ thống điều khiển xả khí tự động bình thường, không gian bảo vệ đảm bảo độ kín.',
+      canCuPhapLy: khiRule?.Can_cu_phap_ly || 'QCVN 10:2025/BCA; TCVN 7161:2022',
+      ghiChu: khiRule?.Ghi_chu_hien_hanh,
+    },
+    nd106Keywords: ['khí', 'fm200', 'co2', 'chữa cháy'],
+  };
+
   return [
     vachTuongPlan,
     baoChayPlan,
     sprinklerPlan,
+    chuaChayBotPlan,
+    chuaChayKhiPlan,
     thoatNanPlan,
     ptBanDauPlan,
     dienPcccPlan,
@@ -611,8 +679,7 @@ export function computeSystemOutcome(
     criteria.push(
       { label: 'Tủ trung tâm báo cháy', expected: 'Hoạt động bình thường', actual: b.tuTrungTam || 'Chưa nhập', result: mapRes(b.tuTrungTam, 'Hoạt động bình thường', 'Báo lỗi/Tắt nguồn') },
       { label: 'Nguồn điện dự phòng', expected: 'Đảm bảo', actual: b.nguonDuPhong || 'Chưa nhập', result: mapRes(b.nguonDuPhong, 'Đảm bảo', 'Hỏng/Hết bình') },
-      { label: 'Đầu báo, nút ấn, chuông đèn', expected: 'Đầy đủ, hoạt động tốt', actual: b.dauBaoNutAnChuong || 'Chưa nhập', result: mapRes(b.dauBaoNutAnChuong, 'Đầy đủ, hoạt động tốt', 'Thiếu/Hư hỏng') },
-      { label: 'Kết nối truyền tin báo cháy', expected: 'Đã kết nối (nếu thuộc diện)', actual: b.ketNoiTruyenTin || 'Chưa nhập', result: b.ketNoiTruyenTin === 'Đã kết nối' || b.ketNoiTruyenTin === 'Không áp dụng' ? 'Dat' : b.ketNoiTruyenTin === 'Chưa kết nối' ? 'KhongDat' : 'ChuaNhap' }
+      { label: 'Đầu báo, nút ấn, chuông đèn', expected: 'Đầy đủ, hoạt động tốt', actual: b.dauBaoNutAnChuong || 'Chưa nhập', result: mapRes(b.dauBaoNutAnChuong, 'Đầy đủ, hoạt động tốt', 'Thiếu/Hư hỏng') }
     );
   } else if (plan.groupKey === 'sprinkler') {
     const sp = state.sprinkler;
@@ -622,6 +689,24 @@ export function computeSystemOutcome(
       { label: 'Cụm van, máy bơm tự động', expected: 'Hoạt động bình thường', actual: sp.cumVanBom || 'Chưa nhập', result: mapRes(sp.cumVanBom, 'Hoạt động bình thường', 'Lỗi/Khóa van') },
       { label: 'Áp lực đường ống', expected: 'Đạt ngưỡng', actual: sp.apLucOng || 'Chưa nhập', result: mapRes(sp.apLucOng, 'Đạt ngưỡng', 'Tụt áp') },
       { label: 'Đầu phun Sprinkler', expected: 'Thông thoáng, tốt', actual: sp.dauPhun || 'Chưa nhập', result: mapRes(sp.dauPhun, 'Thông thoáng, tốt', 'Bị sơn/Che khuất/Hỏng') }
+    );
+  } else if (plan.groupKey === 'chua_chay_bot') {
+    const bt = state.chuaChayBot;
+    const mapRes = (val: string, good: string, bad: string) =>
+      val === good ? 'Dat' : val === bad ? 'KhongDat' : val === 'Không kiểm tra được' ? 'KhongTheKT' : 'ChuaNhap';
+    criteria.push(
+      { label: 'Bộ trộn bọt (Foam)', expected: 'Hoạt động bình thường', actual: bt.boTronBot || 'Chưa nhập', result: mapRes(bt.boTronBot, 'Hoạt động bình thường', 'Lỗi/Hỏng') },
+      { label: 'Bồn chứa chất tạo bọt', expected: 'Đủ lượng bọt, còn hạn', actual: bt.bonChuaBot || 'Chưa nhập', result: mapRes(bt.bonChuaBot, 'Đủ lượng bọt, còn hạn', 'Thiếu/Hết hạn') },
+      { label: 'Đầu phun/lăng phun bọt', expected: 'Thông thoáng, tốt', actual: bt.dauPhunLangBot || 'Chưa nhập', result: mapRes(bt.dauPhunLangBot, 'Thông thoáng, tốt', 'Thiếu/Hư hỏng') }
+    );
+  } else if (plan.groupKey === 'chua_chay_khi') {
+    const kh = state.chuaChayKhi;
+    const mapRes = (val: string, good: string, bad: string) =>
+      val === good ? 'Dat' : val === bad ? 'KhongDat' : val === 'Không kiểm tra được' ? 'KhongTheKT' : 'ChuaNhap';
+    criteria.push(
+      { label: 'Cụm bình khí', expected: 'Đủ áp suất, niêm phong tốt', actual: kh.cumBinhKhi || 'Chưa nhập', result: mapRes(kh.cumBinhKhi, 'Đủ áp suất, niêm phong tốt', 'Tụt áp/Thiếu bình') },
+      { label: 'Hệ thống điều khiển xả khí', expected: 'Hoạt động bình thường', actual: kh.heThongDieuKhien || 'Chưa nhập', result: mapRes(kh.heThongDieuKhien, 'Hoạt động bình thường', 'Báo lỗi/Hỏng') },
+      { label: 'Độ kín không gian bảo vệ', expected: 'Đảm bảo kín, an toàn', actual: kh.doKinKhongGian || 'Chưa nhập', result: mapRes(kh.doKinKhongGian, 'Đảm bảo kín, an toàn', 'Hở/Chưa đảm bảo') }
     );
   } else if (plan.groupKey === 'thoat_nan') {
     const tn = state.thoatNan;
@@ -783,7 +868,18 @@ export function computeSystemOutcome(
 
   const finalConclusion: SystemConclusion = state.manualConclusion || autoConclusion;
 
-  // Tạo câu chữ gọn chuẩn biên bản PC03
+  // Tạo nội dung chi tiết đầy đủ từng tiêu chí đã nhập để chuyển vào Biên bản PC03
+  const enteredCriteria = criteria.filter((c) => c.result !== 'ChuaNhap');
+  const detailLines = enteredCriteria.map((c) => {
+    if (c.result === 'Dat') {
+      return `  + ${c.label}: ${c.actual} (đạt yêu cầu: ${c.expected}).`;
+    }
+    if (c.result === 'KhongDat') {
+      return `  + ${c.label}: thực tế ${c.actual} — CHƯA ĐẠT (quy định: ${c.expected}${c.gapText ? `, ${c.gapText}` : ''}).`;
+    }
+    return `  + ${c.label}: không thể kiểm tra thực tế (${c.actual}).`;
+  });
+
   const failLines = criteria
     .filter((c) => c.result === 'KhongDat')
     .map((c) => `${c.label}: thực tế ${c.actual} (quy định ${c.expected}${c.gapText ? `, ${c.gapText}` : ''})`);
@@ -791,24 +887,27 @@ export function computeSystemOutcome(
     .filter((c) => c.result === 'KhongTheKT')
     .map((c) => `${c.label}: không thể kiểm tra thực tế (${c.actual})`);
 
+  const noteLine = state.ghiChuThucTe?.trim() ? `\n  + Ghi chú thực tế: ${state.ghiChuThucTe.trim()}` : '';
+  const detailBlock = detailLines.length ? `\n${detailLines.join('\n')}` : '';
+
   let pc03SummaryText = '';
   let pc03DefectText = '';
 
   if (finalConclusion === 'Dat') {
-    pc03SummaryText = `${plan.groupName}: Đã kiểm tra thực tế, cơ bản đảm bảo theo quy định (${t.canCuPhapLy}).${
-      unobsLines.length ? ` Lưu ý: ${unobsLines.join('; ')}.` : ''
-    }${state.ghiChuThucTe ? ` ${state.ghiChuThucTe}` : ''}`;
+    pc03SummaryText = `${plan.groupName}: Đã kiểm tra thực tế, cơ bản đảm bảo theo quy định (${t.canCuPhapLy}).${detailBlock}${noteLine}`;
   } else if (finalConclusion === 'DatTheoHoSo') {
     pc03SummaryText = `${plan.groupName}: Đạt theo hồ sơ thiết kế/thẩm duyệt và hiện trạng quan sát được${
       state.lyDoKhongTheKT ? ` (${state.lyDoKhongTheKT})` : ''
-    }.`;
+    }.${detailBlock}${noteLine}`;
   } else if (finalConclusion === 'KhongTheKT') {
     pc03SummaryText = `${plan.groupName}: Không thể kiểm tra định lượng trực tiếp tại hiện trường (${
       state.lyDoKhongTheKT || unobsLines.join('; ') || 'hạng mục lắp đặt ngầm/che khuất'
-    }).`;
+    }).${detailBlock}${noteLine}`;
   } else if (finalConclusion === 'KhongDat') {
-    pc03SummaryText = `${plan.groupName}: Qua kiểm tra thực tế phát hiện tồn tại chưa đảm bảo theo ${t.canCuPhapLy}.`;
-    pc03DefectText = `${plan.groupName}: ${failLines.join('; ') || state.ghiChuThucTe || 'Chưa đảm bảo yêu cầu kỹ thuật.'}`;
+    pc03SummaryText = `${plan.groupName}: Qua kiểm tra thực tế phát hiện tồn tại chưa đảm bảo theo ${t.canCuPhapLy}.${detailBlock}${noteLine}`;
+    pc03DefectText = `${plan.groupName}:\n${failLines.map((l) => `  - ${l}`).join('\n') || state.ghiChuThucTe || 'Chưa đảm bảo yêu cầu kỹ thuật.'}${
+      state.ghiChuThucTe?.trim() ? `\n  - Ghi chú thực tế: ${state.ghiChuThucTe.trim()}` : ''
+    }`;
   }
 
   return {
