@@ -59,20 +59,24 @@ export function ND106ViolationPicker({
 
   const normalizedGroup = sectionGroup.trim().toLowerCase();
 
+  const matchesSectionToken = (rawGroup: unknown, target: string) => {
+    if (!target) return true;
+    const tokens = String(rawGroup || '')
+      .split(',')
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
+    return tokens.includes(target);
+  };
+
   const matchedCount = useMemo(() => {
     if (!violations.length) return 0;
-    return violations.filter((v) =>
-      String(v['Nhóm mục PC03'] || '')
-        .toLowerCase()
-        .includes(normalizedGroup)
-    ).length;
+    return violations.filter((v) => matchesSectionToken(v['Nhóm mục PC03'], normalizedGroup)).length;
   }, [violations, normalizedGroup]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return violations.filter((v) => {
-      const grp = String(v['Nhóm mục PC03'] || '').toLowerCase();
-      const groupMatch = showAll || !normalizedGroup || grp.includes(normalizedGroup);
+      const groupMatch = showAll || matchesSectionToken(v['Nhóm mục PC03'], normalizedGroup);
       if (!groupMatch) return false;
       if (!q) return true;
       return (
