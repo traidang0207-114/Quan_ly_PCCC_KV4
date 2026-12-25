@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import {
+  Camera,
   Download,
   Edit3,
   ExternalLink,
+  Sparkles,
   Plus,
   Save,
   Search,
@@ -60,6 +62,152 @@ function createEmptyDocument(
   };
 }
 
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function imageFileToJpeg(file: File, maxDim = 1600): Promise<{ bytes: Uint8Array; width: number; height: number }> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Không đọc được ảnh chụp.'));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Định dạng ảnh không hợp lệ.'));
+    el.src = dataUrl;
+  });
+
+  let w = img.naturalWidth || img.width;
+  let h = img.naturalHeight || img.height;
+  if (w > maxDim || h > maxDim) {
+    const scale = Math.min(maxDim / w, maxDim / h);
+    w = Math.round(w * scale);
+    h = Math.round(h * scale);
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Trình duyệt không hỗ trợ chuyển đổi ảnh.');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error('Không nén được ảnh sang JPEG.'))),
+      'image/jpeg',
+      0.82
+    );
+  });
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), width: w, height: h };
+}
+
+/** Ghép nhiều ảnh chụp thành 1 file PDF chuẩn A4 (không cần cài thêm thư viện ngoài) */
+async function convertImagesToA4PdfBase64(files: File[]): Promise<{ base64: string; pageCount: number }> {
+  const encoder = new TextEncoder();
+  const chunks: Uint8Array[] = [];
+  const offsets: number[] = [0];
+  let cursor = 0;
+
+  const pushBytes = (b: Uint8Array) => {
+    chunks.push(b);
+    cursor += b.length;
+  };
+  const pushStr = (s: string) => pushBytes(encoder.encode(s));
+
+  const jpegs = await Promise.all(files.map((f) => imageFileToJpeg(f)));
+
+  pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+  const n = jpegs.length;
+  const catalogId = 1;
+  const pagesId = 2;
+  const pageIds: number[] = [];
+
+  // Object 1: Catalog
+  offsets[catalogId] = cursor;
+  pushStr(`${catalogId} 0 obj\n<< /Type /Catalog /Pages ${pagesId} 0 R >>\nendobj\n`);
+
+  // Reserve Object 2: Pages (fill after knowing kids)
+  const pageObjsStart = 3;
+  for (let i = 0; i < n; i++) {
+    pageIds.push(pageObjsStart + i * 3);
+  }
+
+  offsets[pagesId] = cursor;
+  pushStr(`${pagesId} 0 obj\n<< /Type /Pages /Count ${n} /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] >>\nendobj\n`);
+
+  const A4_W = 595.28;
+  const A4_H = 841.89;
+  const MARGIN = 18;
+
+  for (let i = 0; i < n; i++) {
+    const img = jpegs[i];
+    const pageId = pageObjsStart + i * 3;
+    const imgId = pageId + 1;
+    const contentId = pageId + 2;
+
+    const maxW = A4_W - MARGIN * 2;
+    const maxH = A4_H - MARGIN * 2;
+    const scale = Math.min(maxW / img.width, maxH / img.height);
+    const drawW = img.width * scale;
+    const drawH = img.height * scale;
+    const x = (A4_W - drawW) / 2;
+    const y = (A4_H - drawH) / 2;
+
+    offsets[pageId] = cursor;
+    pushStr(
+      `${pageId} 0 obj\n<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${A4_W.toFixed(2)} ${A4_H.toFixed(2)}] ` +
+      `/Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`
+    );
+
+    offsets[imgId] = cursor;
+    pushStr(
+      `${imgId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} ` +
+      `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.bytes.length} >>\nstream\n`
+    );
+    pushBytes(img.bytes);
+    pushStr('\nendstream\nendobj\n');
+
+    const streamStr = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm\n/Im0 Do\nQ\n`;
+    const streamBytes = encoder.encode(streamStr);
+    offsets[contentId] = cursor;
+    pushStr(`${contentId} 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`);
+    pushBytes(streamBytes);
+    pushStr('endstream\nendobj\n');
+  }
+
+  const totalObjs = pageObjsStart + n * 3;
+  const xrefPos = cursor;
+  pushStr(`xref\n0 ${totalObjs}\n`);
+  pushStr('0000000000 65535 f \n');
+  for (let id = 1; id < totalObjs; id++) {
+    pushStr(`${String(offsets[id] || 0).padStart(10, '0')} 00000 n \n`);
+  }
+  pushStr(`trailer\n<< /Size ${totalObjs} /Root ${catalogId} 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+
+  const totalLen = chunks.reduce((s, c) => s + c.length, 0);
+  const out = new Uint8Array(totalLen);
+  let pos = 0;
+  for (const c of chunks) {
+    out.set(c, pos);
+    pos += c.length;
+  }
+  return { base64: uint8ToBase64(out), pageCount: n };
+}
+
 export function DocumentsModule({
   data,
   currentUserName,
@@ -86,9 +234,12 @@ export function DocumentsModule({
   );
   const [saving, setSaving] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
+  const [extractingAI, setExtractingAI] = useState(false);
+  const [aiNote, setAiNote] = useState<string>('');
   const [openingDocId, setOpeningDocId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DocumentRecord | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   // Trigger quick-create from Facility Drawer
   useEffect(() => {
@@ -149,12 +300,14 @@ export function DocumentsModule({
   const openCreateModal = () => {
     setEditingDoc(null);
     setForm(createEmptyDocument(data, currentUserName));
+    setAiNote('');
     setModalOpen(true);
   };
 
   const openEditModal = (doc: DocumentRecord) => {
     setEditingDoc(doc);
     setForm({ ...doc });
+    setAiNote('');
     setModalOpen(true);
   };
 
@@ -221,52 +374,119 @@ export function DocumentsModule({
   };
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const picked = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file) return;
+    if (picked.length === 0) return;
 
-    if (!form.ID_coso) {
-      showToast('Vui lòng chọn cơ sở trước khi tải file lên Google Drive', 'warning');
-      return;
-    }
+    const allImages = picked.every((f) => f.type.startsWith('image/'));
+    const singlePdf = picked.length === 1 && (picked[0].type === 'application/pdf' || picked[0].name.toLowerCase().endsWith('.pdf'));
 
-    const maxSizeBytes = 20 * 1024 * 1024;
-    if (file.size > maxSizeBytes) {
-      showToast('File vượt quá 20MB', 'error', 'Vui lòng nén file hoặc dán trực tiếp link Google Drive.');
-      return;
-    }
-
-    const facName = facilityMap.get(form.ID_coso)?.['Tên cơ sở'] || '';
     setUploadingFile(true);
+    setAiNote('');
     try {
-      const base64Data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const result = String(reader.result || '');
-          const idx = result.indexOf(',');
-          resolve(idx >= 0 ? result.slice(idx + 1) : result);
-        };
-        reader.onerror = () => reject(new Error('Không đọc được nội dung file trên máy.'));
-        reader.readAsDataURL(file);
-      });
+      let base64Data = '';
+      let mimeType = picked[0].type || 'application/octet-stream';
+      let finalFileName = picked[0].name;
+      let pageCountFromImages = 0;
 
-      const uploaded = await pcccApi.uploadDocumentFile(getStoredSession()?.token || '', {
-        ID_coso: form.ID_coso,
+      if (allImages) {
+        showToast(`Đang ghép ${picked.length} ảnh chụp thành 1 file PDF...`, 'info');
+        const converted = await convertImagesToA4PdfBase64(picked);
+        base64Data = converted.base64;
+        mimeType = 'application/pdf';
+        pageCountFromImages = converted.pageCount;
+        finalFileName = `van-ban-chup-${todayISO()}-${Date.now().toString().slice(-4)}.pdf`;
+      } else if (singlePdf) {
+        const file = picked[0];
+        if (file.size > 20 * 1024 * 1024) {
+          showToast('File vượt quá 20MB', 'error', 'Vui lòng nén file hoặc dán trực tiếp link Google Drive.');
+          return;
+        }
+        base64Data = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const result = String(reader.result || '');
+            const idx = result.indexOf(',');
+            resolve(idx >= 0 ? result.slice(idx + 1) : result);
+          };
+          reader.onerror = () => reject(new Error('Không đọc được nội dung file trên máy.'));
+          reader.readAsDataURL(file);
+        });
+      } else {
+        showToast('Chỉ hỗ trợ chọn 1 file PDF hoặc nhiều hình chụp (JPG/PNG).', 'warning');
+        return;
+      }
+
+      const token = getStoredSession()?.token || '';
+      let resolvedFacilityId = form.ID_coso;
+
+      // Bước 1: Gọi Gemini API đọc & tự điền các trường theo danh mục loai_vanban
+      setExtractingAI(true);
+      try {
+        const aiRes = await pcccApi.extractDocumentInfo(token, {
+          ID_coso: form.ID_coso || undefined,
+          base64Data,
+          mimeType,
+        });
+        if (!resolvedFacilityId && aiRes.ID_coso) {
+          resolvedFacilityId = aiRes.ID_coso;
+        }
+        setForm((prev) => ({
+          ...prev,
+          ID_coso: prev.ID_coso || aiRes.ID_coso || prev.ID_coso,
+          'Loại văn bản': aiRes.loaiVanBan || prev['Loại văn bản'],
+          'Tên văn bản': aiRes.tenVanBan || prev['Tên văn bản'],
+          'Số văn bản': aiRes.soVanBan || prev['Số văn bản'],
+          'Ngày ban hành': aiRes.ngayBanHanh || prev['Ngày ban hành'],
+          'Đơn vị ban hành': aiRes.donViBanHanh || prev['Đơn vị ban hành'],
+          'Ngày đến hạn': aiRes.ngayDenHan || prev['Ngày đến hạn'],
+          'Số tiền': aiRes.soTien !== '' && aiRes.soTien !== undefined ? aiRes.soTien : prev['Số tiền'],
+          'Số tờ': pageCountFromImages > 0 ? pageCountFromImages : (aiRes.soTo || prev['Số tờ']),
+          'Hình thức lưu': aiRes.hinhThucLuu || prev['Hình thức lưu'],
+        }));
+        const noteParts = ['AI đã đọc văn bản và điền nháp vào form — vui lòng kiểm tra lại trước khi bấm Lưu.'];
+        if (aiRes.tenCoSoGoiY && !resolvedFacilityId) {
+          noteParts.push(`Tên cơ sở trong văn bản: "${aiRes.tenCoSoGoiY}" (chưa khớp tự động, vui lòng chọn ở ô Cơ sở).`);
+        }
+        if (aiRes.ghiChu) noteParts.push(`Tóm tắt: ${aiRes.ghiChu}`);
+        setAiNote(noteParts.join(' '));
+      } catch (aiErr) {
+        if (pageCountFromImages > 0) {
+          setForm((prev) => ({ ...prev, 'Số tờ': pageCountFromImages }));
+        }
+        showToast(
+          'Chưa đọc tự động được bằng AI',
+          'warning',
+          aiErr instanceof Error ? aiErr.message : undefined
+        );
+      } finally {
+        setExtractingAI(false);
+      }
+
+      // Bước 2: Tải file PDF lên thư mục Google Drive của cơ sở (nếu đã chọn / khớp được cơ sở)
+      if (!resolvedFacilityId) {
+        showToast('Đã phân tích văn bản. Vui lòng chọn cơ sở rồi tải lại file để lưu Drive.', 'warning');
+        return;
+      }
+
+      const facName = facilityMap.get(resolvedFacilityId)?.['Tên cơ sở'] || '';
+      const uploaded = await pcccApi.uploadDocumentFile(token, {
+        ID_coso: resolvedFacilityId,
         facilityName: facName,
-        fileName: file.name,
-        mimeType: file.type || 'application/octet-stream',
+        fileName: finalFileName,
+        mimeType,
         base64Data,
       });
 
-      setForm((prev) => ({ ...prev, 'File lưu': uploaded.fileUrl }));
+      setForm((prev) => ({ ...prev, ID_coso: prev.ID_coso || resolvedFacilityId, 'File lưu': uploaded.fileUrl }));
       showToast(
-        'Đã tải file lên Google Drive',
+        allImages ? 'Đã ghép PDF, đọc nội dung & lưu Drive' : 'Đã đọc nội dung & tải file lên Drive',
         'success',
         `Thư mục: ${uploaded.folderName}`
       );
     } catch (err) {
       showToast(
-        'Tải file lên Drive thất bại',
+        'Xử lý file thất bại',
         'error',
         err instanceof Error ? err.message : undefined
       );
@@ -551,6 +771,12 @@ export function DocumentsModule({
             </div>
 
             <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
+              {aiNote && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 flex items-start gap-2">
+                  <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                  <span>{aiNote}</span>
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
                   Cơ sở thuộc hồ sơ *
@@ -760,6 +986,16 @@ export function DocumentsModule({
                 <input
                   ref={fileInputRef}
                   type="file"
+                  accept="application/pdf,image/*"
+                  multiple
+                  onChange={handleFileSelected}
+                  className="hidden"
+                />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
                   onChange={handleFileSelected}
                   className="hidden"
                 />
@@ -774,11 +1010,26 @@ export function DocumentsModule({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={uploadingFile || saving}
+                    disabled={uploadingFile || extractingAI || saving}
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#0f2942] hover:bg-[#1e3a5f] disabled:bg-slate-400 rounded-lg whitespace-nowrap shrink-0"
                   >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{uploadingFile ? 'Đang tải lên...' : 'Chọn file tải lên Drive'}</span>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>
+                      {extractingAI
+                        ? 'AI đang đọc...'
+                        : uploadingFile
+                          ? 'Đang xử lý...'
+                          : 'Tải PDF / Ảnh (AI tự đọc)'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    disabled={uploadingFile || extractingAI || saving}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0f2942] bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg whitespace-nowrap shrink-0"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Chụp ảnh</span>
                   </button>
                   {form['File lưu'] && (
                     <button
