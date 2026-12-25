@@ -6,9 +6,8 @@ import {
   ChevronUp,
   Clock,
   ExternalLink,
-  FileCheck2,
   FolderOpen,
-  X,
+  Send,
 } from 'lucide-react';
 import { DocumentRecord, PC03Record } from '../../types/pccc';
 import { daysUntil, formatDateVN, formatVND, getDirectHttpUrl } from '../../utils/format';
@@ -28,24 +27,6 @@ interface SuggestedMapping {
   targetLabel: string;
   generatedText: string;
 }
-
-const TARGET_FIELD_OPTIONS: { key: keyof PC03Record; label: string }[] = [
-  { key: 'Tham_duyet_nghiem_thu_PCCC', label: 'Thẩm duyệt / Nghiệm thu PCCC (Mục I)' },
-  { key: 'Thuc_hien_kien_nghi_cu', label: 'Thực hiện kiến nghị cũ (Mục I)' },
-  { key: 'Thong_tin_phap_ly_DN', label: 'Thông tin pháp lý doanh nghiệp (Mục I)' },
-  { key: 'KQ_2_1_a', label: 'Mục 2.1.a — Tuyên truyền, phổ biến kiến thức PCCC&CNCH' },
-  { key: 'KQ_2_1_b', label: 'Mục 2.1.b — Huấn luyện, bồi dưỡng nghiệp vụ PCCC&CNCH' },
-  { key: 'KQ_2_1_c', label: 'Mục 2.1.c — Thành lập Đội PCCC&CNCH / phân công nhiệm vụ' },
-  { key: 'KQ_2_1_d', label: 'Mục 2.1.d — Ban hành nội quy PCCC, CNCH' },
-  { key: 'KQ_2_1_e', label: 'Mục 2.1.e — Tự kiểm tra, giám sát (PC02, PC04)' },
-  { key: 'KQ_2_1_f', label: 'Mục 2.1.f — Phương án CC, CNCH (PC06) & thực tập' },
-  { key: 'KQ_2_1_g', label: 'Mục 2.1.g — Trang bị, bảo dưỡng phương tiện PCCC&CNCH' },
-  { key: 'KQ_2_1_h', label: 'Mục 2.1.h — Hồ sơ quản lý, theo dõi PCCC&CNCH' },
-  { key: 'KQ_2_1_i', label: 'Mục 2.1.i — Khai báo dữ liệu & truyền tin báo cháy' },
-  { key: 'KQ_2_1_k', label: 'Mục 2.1.k — Bảo hiểm cháy, nổ bắt buộc' },
-  { key: 'KQ_2_1_l', label: 'Mục 2.1.l — Cải tạo, tự thẩm định (PC13), nghiệm thu PCCC' },
-  { key: 'KQ_2_2_khac_phuc', label: 'Mục 2.2 — Khắc phục tồn tại, xử phạt' },
-];
 
 function getInsuranceStatus(doc: DocumentRecord) {
   const isInsurance =
@@ -84,7 +65,6 @@ function buildSuggestedMapping(doc: DocumentRecord): SuggestedMapping {
   const ngayBH = formatDateVN(doc['Ngày ban hành']);
   const donViBH = doc['Đơn vị ban hành'] || '...';
 
-  // 1. Thẩm duyệt / thẩm định / nghiệm thu PCCC
   if (
     typeLower.includes('thẩm duyệt') ||
     typeLower.includes('thẩm định') ||
@@ -97,7 +77,6 @@ function buildSuggestedMapping(doc: DocumentRecord): SuggestedMapping {
     };
   }
 
-  // 2. Biên bản kiểm tra gần nhất
   if (typeLower.includes('biên bản kiểm tra') || typeLower.includes('pc03')) {
     return {
       targetKey: 'Thuc_hien_kien_nghi_cu',
@@ -106,7 +85,6 @@ function buildSuggestedMapping(doc: DocumentRecord): SuggestedMapping {
     };
   }
 
-  // 3. Bảo hiểm cháy nổ bắt buộc
   if (typeLower.includes('bảo hiểm')) {
     const status = getInsuranceStatus(doc);
     const expiryText = doc['Ngày đến hạn']
@@ -121,43 +99,38 @@ function buildSuggestedMapping(doc: DocumentRecord): SuggestedMapping {
     };
   }
 
-  // 4. Phương án chữa cháy & CNCH
   if (typeLower.includes('phương án')) {
     return {
       targetKey: 'KQ_2_1_f',
-      targetLabel: 'Mục 2.1.f — Phương án CC, CNCH (PC06) & thực tập',
+      targetLabel: 'Mục 2.1.f — Phương án CC, CNCH (PC06)',
       generatedText: `Đã xây dựng Phương án chữa cháy & CNCH số ${soVB} ngày ${ngayBH} (${donViBH}).`,
     };
   }
 
-  // 5. Đội PCCC cơ sở
   if (typeLower.includes('thành lập đội') || typeLower.includes('đội pccc')) {
     return {
       targetKey: 'KQ_2_1_c',
-      targetLabel: 'Mục 2.1.c — Thành lập Đội PCCC cơ sở',
+      targetLabel: 'Mục 2.1.c — Đội PCCC cơ sở',
       generatedText: `Đã thành lập Đội PCCC cơ sở theo Quyết định số ${soVB} ngày ${ngayBH} của ${donViBH}.`,
     };
   }
 
-  // 6. Huấn luyện nghiệp vụ PCCC
   if (typeLower.includes('huấn luyện')) {
     return {
       targetKey: 'KQ_2_1_b',
-      targetLabel: 'Mục 2.1.b — Huấn luyện, bồi dưỡng nghiệp vụ PCCC&CNCH',
+      targetLabel: 'Mục 2.1.b — Huấn luyện nghiệp vụ PCCC&CNCH',
       generatedText: `Đã tổ chức huấn luyện nghiệp vụ PCCC&CNCH theo văn bản/chứng nhận số ${soVB} ngày ${ngayBH} của ${donViBH}.`,
     };
   }
 
-  // 6b. Nội quy PCCC, CNCH
   if (typeLower.includes('nội quy')) {
     return {
       targetKey: 'KQ_2_1_d',
-      targetLabel: 'Mục 2.1.d — Ban hành nội quy PCCC, CNCH',
+      targetLabel: 'Mục 2.1.d — Nội quy PCCC, CNCH',
       generatedText: `Đã ban hành nội quy PCCC, CNCH số ${soVB} ngày ${ngayBH} của ${donViBH}.`,
     };
   }
 
-  // 6c. Tự kiểm tra / PC02 / PC04
   if (typeLower.includes('tự kiểm tra') || typeLower.includes('pc02') || typeLower.includes('pc04')) {
     return {
       targetKey: 'KQ_2_1_e',
@@ -166,7 +139,6 @@ function buildSuggestedMapping(doc: DocumentRecord): SuggestedMapping {
     };
   }
 
-  // 7. Quyết định xử phạt / Biên bản VPHC
   if (typeLower.includes('xử phạt') || typeLower.includes('vi phạm hành chính')) {
     const fineNum = Number(String(doc['Số tiền'] ?? '').replace(/[^\d.-]/g, ''));
     const fineText =
@@ -178,18 +150,17 @@ function buildSuggestedMapping(doc: DocumentRecord): SuggestedMapping {
     };
   }
 
-  // 8. Hồ sơ pháp lý / mặc định
   if (typeLower.includes('pháp lý') || typeLower.includes('đăng ký doanh nghiệp')) {
     return {
       targetKey: 'Thong_tin_phap_ly_DN',
-      targetLabel: 'Thông tin pháp lý doanh nghiệp (Mục I)',
+      targetLabel: 'Thông tin pháp lý DN (Mục I)',
       generatedText: `${doc['Tên văn bản']} số ${soVB} ngày ${ngayBH} do ${donViBH} cấp.`,
     };
   }
 
   return {
     targetKey: 'KQ_2_1_h',
-    targetLabel: 'Mục 2.1.h — Hồ sơ quản lý, theo dõi PCCC&CNCH',
+    targetLabel: 'Mục 2.1.h — Hồ sơ quản lý PCCC&CNCH',
     generatedText: `Đã lưu giữ ${doc['Tên văn bản']} số ${soVB} ngày ${ngayBH} của ${donViBH}.`,
   };
 }
@@ -198,16 +169,12 @@ export function PC03DocumentsCrossRefPanel({
   facilityId,
   facilityName,
   documents,
-  currentForm,
   onApplyToField,
 }: PC03DocumentsCrossRefPanelProps) {
   const { showToast } = useToast();
   const [expanded, setExpanded] = useState(true);
   const [openingDocId, setOpeningDocId] = useState<string | null>(null);
-  const [pendingDoc, setPendingDoc] = useState<DocumentRecord | null>(null);
-  const [selectedTargetKey, setSelectedTargetKey] =
-    useState<keyof PC03Record>('Tham_duyet_nghiem_thu_PCCC');
-  const [draftText, setDraftText] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const sortedDocs = useMemo(() => {
     return [...documents].sort((a, b) => {
@@ -217,21 +184,76 @@ export function PC03DocumentsCrossRefPanel({
     });
   }, [documents]);
 
+  const selectedDocs = useMemo(
+    () => sortedDocs.filter((d) => selectedIds.includes(d.ID_quanly)),
+    [sortedDocs, selectedIds]
+  );
+
+  // Gom nội dung các tài liệu đã tick theo đúng mục PC03 gợi ý
+  const groupedSelections = useMemo(() => {
+    const map = new Map<
+      keyof PC03Record,
+      { targetKey: keyof PC03Record; targetLabel: string; lines: string[] }
+    >();
+    selectedDocs.forEach((doc) => {
+      const s = buildSuggestedMapping(doc);
+      const existing = map.get(s.targetKey);
+      if (existing) {
+        existing.lines.push(s.generatedText);
+      } else {
+        map.set(s.targetKey, {
+          targetKey: s.targetKey,
+          targetLabel: s.targetLabel,
+          lines: [s.generatedText],
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [selectedDocs]);
+
+  const combinedPreviewText = useMemo(() => {
+    return groupedSelections
+      .map((g) => `[${g.targetLabel}]\n${g.lines.map((l) => `- ${l}`).join('\n')}`)
+      .join('\n\n');
+  }, [groupedSelections]);
+
   if (!facilityId) return null;
 
-  const openApplyConfirm = (doc: DocumentRecord) => {
-    const suggestion = buildSuggestedMapping(doc);
-    setPendingDoc(doc);
-    setSelectedTargetKey(suggestion.targetKey);
-    setDraftText(suggestion.generatedText);
+  const toggleDoc = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
 
-  const existingTargetValue = String(currentForm[selectedTargetKey] || '').trim();
+  const allSelected = sortedDocs.length > 0 && selectedIds.length === sortedDocs.length;
 
-  const handleConfirmApply = (mode: 'replace' | 'append') => {
-    if (!draftText.trim()) return;
-    onApplyToField(selectedTargetKey, draftText.trim(), mode);
-    setPendingDoc(null);
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(sortedDocs.map((d) => d.ID_quanly));
+    }
+  };
+
+  const handleApplyAllSelected = () => {
+    if (groupedSelections.length === 0) return;
+    groupedSelections.forEach((g) => {
+      onApplyToField(g.targetKey, g.lines.join('\n'), 'append');
+    });
+    showToast(
+      `Đã đưa ${selectedDocs.length} hồ sơ vào ${groupedSelections.length} mục biên bản`,
+      'success'
+    );
+  };
+
+  const handleCopyPreview = async () => {
+    if (!combinedPreviewText) return;
+    try {
+      await navigator.clipboard.writeText(combinedPreviewText);
+      showToast('Đã sao chép nội dung đã chọn', 'success');
+    } catch {
+      showToast('Không thể sao chép tự động, bạn vui lòng bôi đen trong khung.', 'warning');
+    }
   };
 
   const handleOpenFile = async (doc: DocumentRecord) => {
@@ -283,7 +305,8 @@ export function PC03DocumentsCrossRefPanel({
               Đối chiếu hồ sơ quản lý (HS_quanly)
             </span>
             <span className="text-xs text-slate-600 ml-2 tabular-nums">
-              {sortedDocs.length} tài liệu của {facilityName || facilityId}
+              {sortedDocs.length} tài liệu
+              {selectedIds.length > 0 ? ` · đã chọn ${selectedIds.length}` : ''}
             </span>
           </div>
         </div>
@@ -300,193 +323,163 @@ export function PC03DocumentsCrossRefPanel({
               Cơ sở này chưa có đầu tài liệu nào được ghi nhận trong bảng HS_quanly.
             </p>
           ) : (
-            <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
-              {sortedDocs.map((doc) => {
-                const bhStatus = getInsuranceStatus(doc);
-                const fineNum = Number(String(doc['Số tiền'] ?? '').replace(/[^\d.-]/g, ''));
-                const hasFine = Number.isFinite(fineNum) && fineNum > 0;
-                const suggestion = buildSuggestedMapping(doc);
-
-                return (
-                  <div
-                    key={doc.ID_quanly}
-                    className="p-3 bg-white hover:bg-slate-50/70 transition-colors flex flex-col md:flex-row md:items-center md:justify-between gap-3"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                        <span className="font-semibold text-[#0f2942]">{doc['Loại văn bản']}</span>
-                        <span className="text-slate-300" aria-hidden="true">
-                          ·
-                        </span>
-                        <span className="font-mono text-slate-700">
-                          Số: {doc['Số văn bản'] || '—'}
-                        </span>
-                        <span className="text-slate-300" aria-hidden="true">
-                          ·
-                        </span>
-                        <span className="tabular-nums text-slate-600">
-                          Ngày BH: {formatDateVN(doc['Ngày ban hành'])}
-                        </span>
-                      </div>
-
-                      <p className="text-xs text-slate-700">
-                        {doc['Tên văn bản']}{' '}
-                        <span className="text-slate-500">— {doc['Đơn vị ban hành']}</span>
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                        {bhStatus && (
-                          <span
-                            className={`inline-flex items-center gap-1 font-semibold ${
-                              bhStatus.tone === 'expired'
-                                ? 'text-[#dc2626]'
-                                : bhStatus.tone === 'expiring'
-                                  ? 'text-[#ea580c]'
-                                  : bhStatus.tone === 'valid'
-                                    ? 'text-emerald-700'
-                                    : 'text-slate-500'
-                            }`}
-                          >
-                            {bhStatus.tone === 'expired' ? (
-                              <AlertCircle className="w-3.5 h-3.5" />
-                            ) : bhStatus.tone === 'expiring' ? (
-                              <Clock className="w-3.5 h-3.5" />
-                            ) : (
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                            )}
-                            <span>BHCNBB: {bhStatus.label}</span>
-                          </span>
-                        )}
-
-                        {hasFine && (
-                          <span className="font-bold text-[#dc2626] tabular-nums">
-                            Xử phạt VPHC: {formatVND(fineNum)}
-                          </span>
-                        )}
-
-                        {doc['File lưu'] && (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenFile(doc)}
-                            disabled={openingDocId === doc.ID_quanly}
-                            className="inline-flex items-center gap-1 text-[#0f2942] font-semibold hover:underline disabled:opacity-60"
-                          >
-                            <span>{openingDocId === doc.ID_quanly ? 'Đang mở...' : 'Mở file'}</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </button>
-                        )}
-
-                        <span className="text-slate-400">
-                          Gợi ý chèn → {suggestion.targetLabel}
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => openApplyConfirm(doc)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0f2942] bg-slate-100 hover:bg-[#0f2942] hover:text-white rounded-lg transition-colors whitespace-nowrap shrink-0 self-start md:self-center"
-                    >
-                      <FileCheck2 className="w-3.5 h-3.5" />
-                      <span>Áp dụng vào biên bản</span>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Confirmation Modal / Box before writing to any PC03 field */}
-          {pendingDoc && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-[1px] p-4">
-              <div className="w-full max-w-xl bg-white rounded-xl border border-slate-200 shadow-2xl overflow-hidden">
-                <div className="px-5 py-3.5 bg-[#0f2942] text-white flex items-center justify-between">
-                  <div>
-                    <h4 className="text-sm font-bold">Xác nhận áp dụng tài liệu vào Biên bản PC03</h4>
-                    <p className="text-xs text-slate-300 mt-0.5">
-                      {pendingDoc['Loại văn bản']} · Số {pendingDoc['Số văn bản'] || '—'}
-                    </p>
-                  </div>
+            <>
+              {/* Thanh chọn nhanh */}
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <label className="inline-flex items-center gap-2 font-medium text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleSelectAll}
+                    className="h-4 w-4 rounded border-slate-300 text-[#0f2942] focus:ring-[#0f2942]"
+                  />
+                  <span>{allSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả tài liệu'}</span>
+                </label>
+                {selectedIds.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setPendingDoc(null)}
-                    className="p-1 text-slate-300 hover:text-white rounded"
+                    onClick={() => setSelectedIds([])}
+                    className="text-slate-500 hover:text-slate-800 underline"
                   >
-                    <X className="w-4 h-4" />
+                    Xóa chọn ({selectedIds.length})
                   </button>
-                </div>
-
-                <div className="p-5 space-y-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Trường đích trên Biên bản PC03
-                    </label>
-                    <select
-                      value={selectedTargetKey}
-                      onChange={(e) =>
-                        setSelectedTargetKey(e.target.value as keyof PC03Record)
-                      }
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
-                    >
-                      {TARGET_FIELD_OPTIONS.map((opt) => (
-                        <option key={opt.key} value={opt.key}>
-                          {opt.label} ({opt.key})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {existingTargetValue && (
-                    <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs">
-                      <p className="font-semibold text-amber-900">
-                        Giá trị hiện có tại trường {selectedTargetKey}:
-                      </p>
-                      <p className="text-amber-800 mt-1 whitespace-pre-wrap">
-                        {existingTargetValue}
-                      </p>
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Nội dung sẽ đưa vào biên bản (có thể chỉnh sửa trước khi xác nhận)
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={draftText}
-                      onChange={(e) => setDraftText(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2942]"
-                    />
-                  </div>
-                </div>
-
-                <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPendingDoc(null)}
-                    className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
-                  >
-                    Hủy
-                  </button>
-                  {existingTargetValue && (
-                    <button
-                      type="button"
-                      onClick={() => handleConfirmApply('append')}
-                      className="px-3.5 py-2 text-xs font-semibold text-[#0f2942] bg-white border border-[#0f2942] rounded-lg hover:bg-[#0f2942]/5"
-                    >
-                      Chèn thêm vào cuối
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleConfirmApply('replace')}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] rounded-lg"
-                  >
-                    {existingTargetValue ? 'Xác nhận ghi đè' : 'Xác nhận áp dụng'}
-                  </button>
-                </div>
+                )}
               </div>
-            </div>
+
+              {/* Danh sách checkbox đơn giản */}
+              <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden max-h-72 overflow-y-auto">
+                {sortedDocs.map((doc) => {
+                  const checked = selectedIds.includes(doc.ID_quanly);
+                  const bhStatus = getInsuranceStatus(doc);
+                  const fineNum = Number(String(doc['Số tiền'] ?? '').replace(/[^\d.-]/g, ''));
+                  const hasFine = Number.isFinite(fineNum) && fineNum > 0;
+
+                  return (
+                    <label
+                      key={doc.ID_quanly}
+                      className={`p-3 flex items-start gap-3 cursor-pointer transition-colors ${
+                        checked ? 'bg-blue-50/70' : 'bg-white hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleDoc(doc.ID_quanly)}
+                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#0f2942] focus:ring-[#0f2942] shrink-0"
+                      />
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                          <span className="font-semibold text-[#0f2942]">{doc['Loại văn bản']}</span>
+                          <span className="text-slate-300" aria-hidden="true">·</span>
+                          <span className="font-mono text-slate-700">
+                            Số: {doc['Số văn bản'] || '—'}
+                          </span>
+                          <span className="text-slate-300" aria-hidden="true">·</span>
+                          <span className="tabular-nums text-slate-600">
+                            {formatDateVN(doc['Ngày ban hành'])}
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-slate-700">
+                          {doc['Tên văn bản']}{' '}
+                          {doc['Đơn vị ban hành'] ? (
+                            <span className="text-slate-500">— {doc['Đơn vị ban hành']}</span>
+                          ) : null}
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                          {bhStatus && (
+                            <span
+                              className={`inline-flex items-center gap-1 font-semibold ${
+                                bhStatus.tone === 'expired'
+                                  ? 'text-[#dc2626]'
+                                  : bhStatus.tone === 'expiring'
+                                    ? 'text-[#ea580c]'
+                                    : bhStatus.tone === 'valid'
+                                      ? 'text-emerald-700'
+                                      : 'text-slate-500'
+                              }`}
+                            >
+                              {bhStatus.tone === 'expired' ? (
+                                <AlertCircle className="w-3.5 h-3.5" />
+                              ) : bhStatus.tone === 'expiring' ? (
+                                <Clock className="w-3.5 h-3.5" />
+                              ) : (
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              )}
+                              <span>BHCNBB: {bhStatus.label}</span>
+                            </span>
+                          )}
+
+                          {hasFine && (
+                            <span className="font-bold text-[#dc2626] tabular-nums">
+                              Xử phạt: {formatVND(fineNum)}
+                            </span>
+                          )}
+
+                          {doc['File lưu'] && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleOpenFile(doc);
+                              }}
+                              disabled={openingDocId === doc.ID_quanly}
+                              className="inline-flex items-center gap-1 text-[#0f2942] font-semibold hover:underline disabled:opacity-60"
+                            >
+                              <span>{openingDocId === doc.ID_quanly ? 'Đang mở...' : 'Mở file'}</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+
+              {/* Khung nội dung các mục đã chọn ngay bên dưới */}
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800">
+                    Nội dung hồ sơ đã chọn ({selectedDocs.length})
+                  </span>
+                  {selectedDocs.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCopyPreview}
+                        className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
+                      >
+                        Sao chép
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleApplyAllSelected}
+                        className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-white bg-[#0f2942] hover:bg-[#163a5c] rounded-lg"
+                      >
+                        <Send className="w-3 h-3" />
+                        Đưa vào biên bản PC03
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {selectedDocs.length === 0 ? (
+                  <p className="text-xs text-slate-500 italic">
+                    Tick chọn hồ sơ ở danh sách phía trên để hiện nội dung tại đây.
+                  </p>
+                ) : (
+                  <textarea
+                    readOnly
+                    rows={Math.min(10, Math.max(4, selectedDocs.length * 2 + 1))}
+                    value={combinedPreviewText}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 focus:outline-none"
+                  />
+                )}
+              </div>
+            </>
           )}
         </div>
       )}
