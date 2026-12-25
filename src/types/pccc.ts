@@ -138,6 +138,17 @@ export interface FacilityRecord {
   'Cơ sở tồn tại vi phạm không có khả năng khắc phục hoạt động trước Luật PCCC&CNCH trước 01/7/2025': CoKhong;
   'Kinh độ': string;
   'Vĩ độ': string;
+  // Các trường cấu trúc mới cho Mẫu PC01 (cột CJ:CQ trong DS_coso)
+  Chieu_rong_duong_CC?: string | number;
+  Chieu_cao_thong_thuy?: string | number;
+  Bai_do_xe_ben_trong?: string;
+  Bai_do_xe_ben_ngoai?: string;
+  So_doi_vien_PCCC?: string | number;
+  Ten_doi_truong_PCCC?: string;
+  SDT_doi_truong?: string;
+  So_nguoi_phan_cong_PCCC?: string | number;
+  // Cho phép truy cập các cột Mẫu PC01 có sẵn (AI:CI) trong DS_coso
+  [key: string]: string | number | undefined;
 }
 
 // 7) Sheet: HS_quanly
@@ -321,7 +332,62 @@ export interface HangMucCongTrinhRecord {
   'Khối tích (m3)': number | string;
   'Hệ thống nước CC': string;
   'Ghi chú thực tế': string;
+  // Các cột bổ sung phục vụ Mẫu PC01 (cột W:Z trong Hang_muc_cong_trinh)
+  Loai_khu_vuc?: string;
+  So_loi_thoat_nan?: string | number;
+  Giao_thong_tiep_can?: string;
+  Nguon_nuoc_CC?: string;
   [key: string]: string | number | undefined;
+}
+
+// 15) Sheet: Phuong_tien_HT_PCCC (Thống kê phương tiện & hệ thống PCCC theo cơ sở/hạng mục)
+export type NhomMucPC01 =
+  | 'Phuong_tien_ban_dau'
+  | 'He_thong_bao_chay'
+  | 'He_thong_chua_chay_tu_dong'
+  | 'He_thong_chua_chay_nuoc'
+  | 'Phuong_tien_co_gioi'
+  | 'Thoat_nan_su_co'
+  | 'Dien_PCCC'
+  | 'Truyen_tin_bao_chay';
+
+export interface PhuongTienHTPCCCRecord {
+  ID_TB: string;
+  ID_coso: string;
+  ID_hang_muc: string;
+  Nhom_muc_PC01: NhomMucPC01 | string;
+  Ma_nhom_HT: SystemGroupKey | string;
+  Ten_thiet_bi: string;
+  Don_vi_tinh: string;
+  So_luong: number | string;
+  Vi_tri_bo_tri: string;
+  Tinh_trang: string;
+  Ngay_cap_nhat: string;
+}
+
+// 16) Sheet: Nguon_nuoc_CC (Nguồn nước phục vụ chữa cháy)
+export type LoaiNguonNuoc =
+  | 'Be_chua_nuoc'
+  | 'Ao_ho_song_suoi'
+  | 'Tru_nuoc_noi_bo'
+  | 'Tru_nuoc_cong_cong';
+
+export type KhaNangLayNuoc =
+  | 'Xe_chua_chay'
+  | 'May_bom_chua_chay'
+  | 'Ca_hai'
+  | 'Khong_lay_duoc';
+
+export interface NguonNuocCCRecord {
+  ID_nguon_nuoc: string;
+  ID_coso: string;
+  ID_hang_muc: string;
+  Loai_nguon: LoaiNguonNuoc | string;
+  So_luong: number | string;
+  Vi_tri: string;
+  Khoi_tich_m3: number | string;
+  Kha_nang_lay_nuoc: KhaNangLayNuoc | string;
+  Ghi_chu: string;
 }
 
 export type SystemGroupKey =
@@ -403,6 +469,8 @@ export interface BootstrapData {
   Hang_muc_cong_trinh?: HangMucCongTrinhRecord[];
   Ket_qua_KT_HT?: KetQuaKTHTRecord[];
   Ke_hoach_Kiem_tra?: KeHoachKiemTraRecord[];
+  Phuong_tien_HT_PCCC?: PhuongTienHTPCCCRecord[];
+  Nguon_nuoc_CC?: NguonNuocCCRecord[];
   users: UserAccount[];
 }
 
