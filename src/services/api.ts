@@ -8,6 +8,8 @@ import {
   FacilityRecord,
   HangMucCongTrinhRecord,
   KetQuaKTHTRecord,
+  NguonNuocCCRecord,
+  PhuongTienHTPCCCRecord,
   KhuphoRecord,
   LinhVucRecord,
   LoaiVanBanRecord,
@@ -37,7 +39,12 @@ export type ApiAction =
   | 'resolveDriveFileUrl'
   | 'saveHangMuc'
   | 'deleteHangMuc'
-  | 'saveEvaluationHistory';
+  | 'saveEvaluationHistory'
+  | 'savePhuongTien'
+  | 'deletePhuongTien'
+  | 'saveNguonNuoc'
+  | 'deleteNguonNuoc'
+  | 'exportPC01';
 
 export type CatalogSheetKey =
   | 'CBKT'
@@ -72,6 +79,13 @@ export interface ExportDocumentResult {
   Trang_thai_xuat: string;
   Link_Docs_PC03: string;
   Link_PDF_PC03: string;
+  Ngay_xuat: string;
+}
+
+export interface ExportPC01Result {
+  ID_coso: string;
+  Link_Docs_PC01: string;
+  Link_PDF_PC01: string;
   Ngay_xuat: string;
 }
 
@@ -681,5 +695,88 @@ export const pcccApi = {
     db.Ket_qua_KT_HT = [...saved, ...existing];
     saveMockDB(db);
     return saved;
+  },
+
+  async savePhuongTien(
+    token: string,
+    record: PhuongTienHTPCCCRecord
+  ): Promise<PhuongTienHTPCCCRecord> {
+    if (!IS_MOCK_MODE) {
+      return callGasApi<PhuongTienHTPCCCRecord>('savePhuongTien', token, { record });
+    }
+    await delay(180);
+    const db = loadMockDB();
+    const list = db.Phuong_tien_HT_PCCC ? [...db.Phuong_tien_HT_PCCC] : [];
+    const saved: PhuongTienHTPCCCRecord = {
+      ...record,
+      ID_TB: record.ID_TB?.trim() || `TB-${Date.now().toString(36).toUpperCase()}`,
+      Ngay_cap_nhat: record.Ngay_cap_nhat || todayISO(),
+    };
+    const idx = list.findIndex((i) => i.ID_TB === saved.ID_TB);
+    if (idx >= 0) list[idx] = saved;
+    else list.unshift(saved);
+    db.Phuong_tien_HT_PCCC = list;
+    saveMockDB(db);
+    return saved;
+  },
+
+  async deletePhuongTien(token: string, idTB: string): Promise<{ deletedId: string }> {
+    if (!IS_MOCK_MODE) {
+      return callGasApi<{ deletedId: string }>('deletePhuongTien', token, { ID_TB: idTB });
+    }
+    await delay(150);
+    const db = loadMockDB();
+    db.Phuong_tien_HT_PCCC = (db.Phuong_tien_HT_PCCC || []).filter((i) => i.ID_TB !== idTB);
+    saveMockDB(db);
+    return { deletedId: idTB };
+  },
+
+  async saveNguonNuoc(
+    token: string,
+    record: NguonNuocCCRecord
+  ): Promise<NguonNuocCCRecord> {
+    if (!IS_MOCK_MODE) {
+      return callGasApi<NguonNuocCCRecord>('saveNguonNuoc', token, { record });
+    }
+    await delay(180);
+    const db = loadMockDB();
+    const list = db.Nguon_nuoc_CC ? [...db.Nguon_nuoc_CC] : [];
+    const saved: NguonNuocCCRecord = {
+      ...record,
+      ID_nguon_nuoc: record.ID_nguon_nuoc?.trim() || `NN-${Date.now().toString(36).toUpperCase()}`,
+    };
+    const idx = list.findIndex((i) => i.ID_nguon_nuoc === saved.ID_nguon_nuoc);
+    if (idx >= 0) list[idx] = saved;
+    else list.unshift(saved);
+    db.Nguon_nuoc_CC = list;
+    saveMockDB(db);
+    return saved;
+  },
+
+  async deleteNguonNuoc(token: string, idNguonNuoc: string): Promise<{ deletedId: string }> {
+    if (!IS_MOCK_MODE) {
+      return callGasApi<{ deletedId: string }>('deleteNguonNuoc', token, { ID_nguon_nuoc: idNguonNuoc });
+    }
+    await delay(150);
+    const db = loadMockDB();
+    db.Nguon_nuoc_CC = (db.Nguon_nuoc_CC || []).filter((i) => i.ID_nguon_nuoc !== idNguonNuoc);
+    saveMockDB(db);
+    return { deletedId: idNguonNuoc };
+  },
+
+  async exportPC01(
+    token: string,
+    payload: { ID_coso: string; facility?: FacilityRecord }
+  ): Promise<ExportPC01Result> {
+    if (!IS_MOCK_MODE) {
+      return callGasApi<ExportPC01Result>('exportPC01', token, payload);
+    }
+    await delay(300);
+    return {
+      ID_coso: payload.ID_coso,
+      Link_Docs_PC01: 'https://docs.google.com/document/d/150yrZ4wWnPWs_52uZcLGC_gxqOWQFjQg2SOPoPxO3KM/edit',
+      Link_PDF_PC01: 'https://docs.google.com/document/d/150yrZ4wWnPWs_52uZcLGC_gxqOWQFjQg2SOPoPxO3KM/edit',
+      Ngay_xuat: nowDateTimeVN(),
+    };
   },
 };
