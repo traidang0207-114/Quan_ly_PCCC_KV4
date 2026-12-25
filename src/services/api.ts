@@ -44,7 +44,8 @@ export type ApiAction =
   | 'deletePhuongTien'
   | 'saveNguonNuoc'
   | 'deleteNguonNuoc'
-  | 'exportPC01';
+  | 'exportPC01'
+  | 'extractDocumentInfo';
 
 export type CatalogSheetKey =
   | 'CBKT'
@@ -87,6 +88,21 @@ export interface ExportPC01Result {
   Link_Docs_PC01: string;
   Link_PDF_PC01: string;
   Ngay_xuat: string;
+}
+
+export interface ExtractDocumentInfoResult {
+  ID_coso: string;
+  tenCoSoGoiY: string;
+  loaiVanBan: string;
+  tenVanBan: string;
+  soVanBan: string;
+  ngayBanHanh: string;
+  donViBanHanh: string;
+  ngayDenHan: string;
+  soTien: number | string;
+  soTo: number;
+  hinhThucLuu: 'Bản chính' | 'Bản sao';
+  ghiChu: string;
 }
 
 export interface UploadDocumentFileResult {
@@ -777,6 +793,30 @@ export const pcccApi = {
       Link_Docs_PC01: 'https://docs.google.com/document/d/150yrZ4wWnPWs_52uZcLGC_gxqOWQFjQg2SOPoPxO3KM/edit',
       Link_PDF_PC01: 'https://docs.google.com/document/d/150yrZ4wWnPWs_52uZcLGC_gxqOWQFjQg2SOPoPxO3KM/edit',
       Ngay_xuat: nowDateTimeVN(),
+    };
+  },
+
+  async extractDocumentInfo(
+    token: string,
+    payload: { ID_coso?: string; base64Data: string; mimeType: string }
+  ): Promise<ExtractDocumentInfoResult> {
+    if (!IS_MOCK_MODE) {
+      return callGasApi<ExtractDocumentInfoResult>('extractDocumentInfo', token, payload);
+    }
+    await delay(400);
+    return {
+      ID_coso: payload.ID_coso || '',
+      tenCoSoGoiY: '',
+      loaiVanBan: '',
+      tenVanBan: 'Văn bản mẫu (chế độ dữ liệu mẫu)',
+      soVanBan: '',
+      ngayBanHanh: todayISO(),
+      donViBanHanh: '',
+      ngayDenHan: '',
+      soTien: '',
+      soTo: 1,
+      hinhThucLuu: 'Bản chính',
+      ghiChu: 'Chưa kết nối GAS API nên không gọi Gemini OCR.',
     };
   },
 };
